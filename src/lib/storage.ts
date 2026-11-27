@@ -1,5 +1,38 @@
-import { get, set, del } from 'idb-keyval'
+import * as idb from 'idb-keyval'
 import type { DeckMeta, FeedbackComment } from '../types'
+
+// IndexedDB が使えない環境（プライベートウィンドウ等）ではメモリに保持する
+const mem = new Map<string, unknown>()
+let idbOk = true
+async function get<T>(key: string): Promise<T | undefined> {
+  if (idbOk) {
+    try {
+      return await idb.get<T>(key)
+    } catch {
+      idbOk = false
+    }
+  }
+  return mem.get(key) as T | undefined
+}
+async function set(key: string, value: unknown) {
+  mem.set(key, value)
+  if (!idbOk) return
+  try {
+    await idb.set(key, value)
+  } catch {
+    idbOk = false
+  }
+}
+async function del(key: string) {
+  mem.delete(key)
+  if (!idbOk) return
+  try {
+    await idb.del(key)
+  } catch {
+    idbOk = false
+  }
+}
+export const isPersistent = () => idbOk
 
 const INDEX_KEY = 'decks'
 

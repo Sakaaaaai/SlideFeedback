@@ -5,9 +5,11 @@ import { Editor } from './components/Editor'
 
 export default function App() {
   const [decks, setDecks] = useState<DeckMeta[]>([])
-  const [openId, setOpenId] = useState<string | null>(() => new URLSearchParams(location.search).get('deck'))
+  const [openId, setOpenId] = useState<string | null>(() => readHash())
   const [dragOver, setDragOver] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
 
   const [loaded, setLoaded] = useState(false)
   const refresh = () =>
@@ -20,18 +22,29 @@ export default function App() {
   }, [openId])
 
   useEffect(() => {
-    const url = new URL(location.href)
-    if (openId) url.searchParams.set('deck', openId)
-    else url.searchParams.delete('deck')
-    history.replaceState(null, '', url)
+    const want = openId ? `#d-${openId}` : ''
+    if (location.hash !== want) {
+      try {
+        location.hash = want
+      } catch {
+        /* ignore */
+      }
+    }
   }, [openId])
+
+  useEffect(() => {
+    const onHash = () => setOpenId(readHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   const addFile = async (f: File) => {
     const ext = f.name.split('.').pop()?.toLowerCase()
     if (ext !== 'pptx' && ext !== 'pdf') {
-      alert('.pptx または .pdf ファイルを選んでください')
+      setMessage(`「${f.name}」は読み込めません。.pptx か .pdf のファイルを選んでください。`)
       return
     }
+    setMessage(null)
     setBusy(true)
     const meta: DeckMeta = {
       id: uid(),
@@ -44,6 +57,18 @@ export default function App() {
     await saveDeck(meta, f)
     setBusy(false)
     setOpenId(meta.id)
+  }
+
+  const trySample = async () => {
+    setBusy(true)
+    try {
+      const res = await fetch('sample.pdf')
+      if (!res.ok) throw new Error(String(res.status))
+      await addFile(new File([await res.blob()], 'サンプル_新規事業提案.pdf', { type: 'application/pdf' }))
+    } catch {
+      setBusy(false)
+      setMessage('サンプル資料を読み込めませんでした。')
+    }
   }
 
   const meta = decks.find((d) => d.id === openId)
@@ -86,6 +111,12 @@ export default function App() {
           <b>{busy ? '保存中…' : 'PPTX / PDF をドロップ'}</b>
           <span className="muted">またはクリックしてファイルを選択</span>
         </label>
+        {message && <p className="home-msg">{message}</p>}
+        <p className="home-sub">
+          <button className="link-btn" onClick={trySample} disabled={busy}>
+            サンプル資料で試す
+          </button>
+        </p>
         <p className="muted small">ファイルとコメントはこのブラウザの中だけに保存されます（サーバーには送信されません）。</p>
       </section>
 
@@ -111,18 +142,28 @@ export default function App() {
                     {new Date(d.updatedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </button>
-                <button
-                  className="icon-btn"
-                  title="削除"
-                  onClick={async () => {
-                    if (confirm(`「${d.name}」とそのコメントを削除しますか？`)) {
-                      await deleteDeck(d.id)
-                      refresh()
-                    }
-                  }}
-                >
-                  ✕
-                </button>
+                {pendingDelete === d.id ? (
+                  <span className="confirm-inline">
+                    <span className="small">コメントごと削除しますか？</span>
+                    <button
+                      className="btn sm danger"
+                      onClick={async () => {
+                        await deleteDeck(d.id)
+                        setPendingDelete(null)
+                        refresh()
+                      }}
+                    >
+                      削除
+                    </button>
+                    <button className="btn sm" onClick={() => setPendingDelete(null)}>
+                      やめる
+                    </button>
+                  </span>
+                ) : (
+                  <button className="icon-btn" title="削除" aria-label={`${d.name} を削除`} onClick={() => setPendingDelete(d.id)}>
+                    ✕
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -130,6 +171,11 @@ export default function App() {
       )}
     </div>
   )
+}
+
+function readHash() {
+  const m = location.hash.match(/^#d-([a-z0-9]+)$/)
+  return m ? m[1] : null
 }
 
 function Feature({ icon, title, text }: { icon: string; title: string; text: string }) {

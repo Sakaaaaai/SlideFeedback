@@ -40,6 +40,15 @@ npm run build   # dist/ に静的ファイルを出力（どこにでも置け�
 - PPTX の本文・要素位置の解析: JSZip で XML を直接読む（レイアウト / マスターのプレースホルダー位置も解決）
 - PDF: pdf.js
 
+### claude.ai アーティファクトとして公開する
+
+```bash
+npm run build:artifact   # dist-artifact/ に page.html・app.js・pdf.worker.min.mjs・sample.pdf を出力
+```
+
+`page.html` をページ本体、残りを同じ階層の補助ファイルとして Artifact に公開します（`downloads` 機能を宣言すると .md / .json の保存が使えます）。
+アーティファクト内では `alert` / `confirm` やリンクによるダウンロードが使えないため、確認は画面内で行い、保存は downloads 機能を使います。
+
 ### 既知の制限
 
 - PPTX の描画はブラウザ内での再現のため、PowerPoint と見た目が異なることがあります

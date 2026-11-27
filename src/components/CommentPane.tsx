@@ -169,6 +169,7 @@ function Card(p: Props & { c: FeedbackComment; num: number; total: number }) {
   const { c } = p
   const on = p.activeId === c.id || p.hoverId === c.id
   const ref = useRef<HTMLDivElement>(null)
+  const [confirmDel, setConfirmDel] = useState(false)
   useEffect(() => {
     if (p.activeId === c.id) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [p.activeId, c.id])
@@ -196,13 +197,16 @@ function Card(p: Props & { c: FeedbackComment; num: number; total: number }) {
         <span className="card-actions" onClick={(e) => e.stopPropagation()}>
           <button onClick={() => p.onToggleResolved(c.id)}>{c.resolved ? '未対応に戻す' : '✓ 対応済み'}</button>
           <button onClick={() => p.onEdit(c)}>編集</button>
-          <button
-            onClick={() => {
-              if (confirm('このコメントを削除しますか？')) p.onDelete(c.id)
-            }}
-          >
-            削除
-          </button>
+          {confirmDel ? (
+            <>
+              <button className="danger-text" onClick={() => p.onDelete(c.id)}>
+                削除する
+              </button>
+              <button onClick={() => setConfirmDel(false)}>やめる</button>
+            </>
+          ) : (
+            <button onClick={() => setConfirmDel(true)}>削除</button>
+          )}
         </span>
       </div>
     </div>

@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FeedbackComment, LoadedDeck } from '../types'
 import { toJSON, toMarkdown, type ExportOptions } from '../lib/feedback'
+import { canSaveFiles, saveFile } from '../lib/host'
 
 interface Props {
   name: string
@@ -10,25 +11,44 @@ interface Props {
   onImport: (cs: FeedbackComment[]) => void
 }
 
-function download(name: string, text: string, type: string) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type }))
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
-
 export function ExportDialog(p: Props) {
   const [opt, setOpt] = useState<ExportOptions>({ includePrompt: true, includeSlideText: true, includeResolved: false })
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [saveOk, setSaveOk] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const taRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    canSaveFiles().then(setSaveOk)
+  }, [])
   const md = useMemo(() => toMarkdown(p.name, p.deck.slides, p.comments, opt), [p, opt])
   const base = p.name.replace(/\.(pptx|pdf)$/i, '')
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(md)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1800)
+  const json = () => toJSON(p.name, p.deck.slides, p.comments)
+
+  const copy = (text: string, label: string) => {
+    const done = () => {
+      setCopied(label)
+      setTimeout(() => setCopied(null), 1800)
+    }
+    const fallback = () => {
+      const ta = taRef.current
+      if (!ta) return
+      if (ta.value !== text) ta.value = text
+      ta.focus()
+      ta.select()
+      setNote('自動でコピーできませんでした。選択された内容を ⌘C / Ctrl+C でコピーしてください。')
+    }
+    try {
+      navigator.clipboard.writeText(text).then(done, fallback)
+    } catch {
+      fallback()
+    }
+  }
+
+  const save = async (filename: string, text: string, type: string) => {
+    const err = await saveFile(filename, text, type)
+    if (err) setNote(err)
   }
 
   const importJson = async (f: File) => {
@@ -37,9 +57,9 @@ export function ExportDialog(p: Props) {
       const cs: FeedbackComment[] = (data.comments ?? []).map(({ targetLabel: _l, elements: _e, ...c }: any) => c)
       if (!cs.every((c) => c.id && c.target && typeof c.body === 'string')) throw new Error('形式が違います')
       p.onImport(cs)
-      alert(`${cs.length} 件のコメントを読み込みました（同じ ID のものは上書き）`)
+      setNote(`${cs.length} 件のコメントを読み込みました（同じコメントは新しい内容で上書き）。`)
     } catch (e) {
-      alert(`読み込めませんでした: ${(e as Error).message}`)
+      setNote(`「${f.name}」を読み込めませんでした（${(e as Error).message}）。SlideFeedback で書き出した JSON を選んでください。`)
     }
   }
 
@@ -67,7 +87,8 @@ export function ExportDialog(p: Props) {
           {check('includeSlideText', '該当スライドの本文を添える')}
           {check('includeResolved', '対応済みも含める')}
         </div>
-        <textarea className="md-preview" readOnly value={md} />
+        <textarea ref={taRef} id="md-preview" className="md-preview" readOnly value={md} />
+        {note && <p className="note">{note}</p>}
         <div className="modal-actions">
           <div className="left">
             <button className="btn sm" onClick={() => fileRef.current?.click()}>
@@ -78,17 +99,28 @@ export function ExportDialog(p: Props) {
               type="file"
               accept=".json,application/json"
               hidden
-              onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])}
+              onChange={(e) => {
+                if (e.target.files?.[0]) importJson(e.target.files[0])
+                e.target.value = ''
+              }}
             />
           </div>
-          <button className="btn sm" onClick={() => download(`${base}_feedback.json`, toJSON(p.name, p.deck.slides, p.comments), 'application/json')}>
-            JSON
-          </button>
-          <button className="btn sm" onClick={() => download(`${base}_feedback.md`, md, 'text/markdown')}>
-            .md を保存
-          </button>
-          <button className="btn primary" onClick={copy}>
-            {copied ? 'コピーしました' : 'クリップボードにコピー'}
+          {saveOk ? (
+            <>
+              <button className="btn sm" onClick={() => save(`${base}_feedback.json`, json(), 'application/json')}>
+                JSON を保存
+              </button>
+              <button className="btn sm" onClick={() => save(`${base}_feedback.md`, md, 'text/markdown')}>
+                .md を保存
+              </button>
+            </>
+          ) : (
+            <button className="btn sm" onClick={() => copy(json(), 'json')}>
+              {copied === 'json' ? 'コピーしました' : 'JSON をコピー'}
+            </button>
+          )}
+          <button className="btn primary" onClick={() => copy(md, 'md')}>
+            {copied === 'md' ? 'コピーしました' : 'クリップボードにコピー'}
           </button>
         </div>
       </div>
