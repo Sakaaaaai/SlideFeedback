@@ -64,18 +64,6 @@ export default function App() {
     setOpenId(meta.id)
   }
 
-  const trySample = async () => {
-    setBusy(true)
-    try {
-      const res = await fetch('sample.pdf')
-      if (!res.ok) throw new Error(String(res.status))
-      await addFile(new File([await res.blob()], 'サンプル_新規事業提案.pdf', { type: 'application/pdf' }))
-    } catch {
-      setBusy(false)
-      setMessage('サンプル資料を読み込めませんでした。')
-    }
-  }
-
   const meta = decks.find((d) => d.id === openId)
   if (openId && meta) return <Editor key={meta.id} meta={meta} onBack={() => setOpenId(null)} />
   if (openId && !loaded) return null // 読み込み中
@@ -124,11 +112,6 @@ export default function App() {
           <span className="drop-tip">PowerPoint・Keynote・Google スライドは「PDF として保存／ダウンロード」で書き出せます</span>
         </label>
         {message && <p className="home-msg">{message}</p>}
-        <p className="home-sub">
-          <button className="link-btn" onClick={trySample} disabled={busy}>
-            サンプル資料で試す
-          </button>
-        </p>
         <p className="muted small">ファイルとコメントはこのブラウザの中だけに保存されます（サーバーには送信されません）。</p>
       </section>
 

@@ -49,7 +49,7 @@ npm run build   # dist/ に静的ファイルを出力（どこにでも置け�
 ### claude.ai アーティファクトとして公開する
 
 ```bash
-npm run build:artifact   # dist-artifact/ に page.html・app.js・pdf.worker.min.mjs・sample.pdf を出力
+npm run build:artifact   # dist-artifact/ に page.html・app.js・pdf.worker.min.mjs を出力
 ```
 
 `page.html` をページ本体、残りを同じ階層の補助ファイルとして Artifact に公開します（`downloads` 機能を宣言すると .md / .json の保存が使えます）。
