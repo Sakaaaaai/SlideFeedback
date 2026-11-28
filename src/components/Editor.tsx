@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DeckMeta, FeedbackComment, LoadedDeck, Rect, Target } from '../types'
-import { loadComments, loadFile, loadPdfFile, saveComments, savePdfFile, touchDeck, uid } from '../lib/storage'
-import { loadPptx, loadPptxWithPdf } from '../lib/pptx'
+import { loadComments, loadFile, saveComments, touchDeck, uid } from '../lib/storage'
 import { loadPdf } from '../lib/pdf'
 import { sortComments } from '../lib/feedback'
 import { Thumbnails } from './Thumbnails'
@@ -15,7 +14,6 @@ interface Props {
 }
 
 export function Editor({ meta, onBack }: Props) {
-  const hostRef = useRef<HTMLDivElement>(null)
   const [deck, setDeck] = useState<LoadedDeck | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState('')
@@ -30,10 +28,6 @@ export function Editor({ meta, onBack }: Props) {
   const [showMarks, setShowMarks] = useState(true)
   const [exportOpen, setExportOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
-  const [pdfMode, setPdfMode] = useState(false)
-  const [warning, setWarning] = useState<string | null>(null)
-  const pdfInputRef = useRef<HTMLInputElement>(null)
   const flash = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2400)
@@ -44,25 +38,15 @@ export function Editor({ meta, onBack }: Props) {
     let cancelled = false
     ;(async () => {
       try {
-        const [file, cs, pdfFile] = await Promise.all([loadFile(meta.id), loadComments(meta.id), loadPdfFile(meta.id)])
+        const [file, cs] = await Promise.all([loadFile(meta.id), loadComments(meta.id)])
         if (cancelled) return
         setComments(cs)
         setLoadedComments(true)
         if (!file) throw new Error('ファイルが見つかりません')
         const buf = await file.arrayBuffer()
         setProgress('読み込み中…')
-        const onProg = (a: number, b: number) => !cancelled && setProgress(`ページを描画中… ${a} / ${b}`)
-        let d: LoadedDeck
-        let warn: string | null = null
-        if (meta.fileType === 'pdf') d = await loadPdf(buf, onProg)
-        else if (pdfFile) {
-          const r = await loadPptxWithPdf(buf, await loadPdf(await pdfFile.arrayBuffer(), onProg))
-          d = r.deck
-          warn = r.warning
-        } else d = await loadPptx(buf, hostRef.current!)
+        const d = await loadPdf(buf, (a, b) => !cancelled && setProgress(`ページを描画中… ${a} / ${b}`))
         if (cancelled) return
-        setPdfMode(meta.fileType === 'pptx' && !!pdfFile)
-        setWarning(warn)
         setDeck(d)
         if (d.slides.length !== meta.slideCount) touchDeck(meta.id, { slideCount: d.slides.length })
       } catch (e) {
@@ -73,7 +57,7 @@ export function Editor({ meta, onBack }: Props) {
     return () => {
       cancelled = true
     }
-  }, [meta.id, meta.fileType, meta.slideCount, reloadKey])
+  }, [meta.id, meta.slideCount])
 
   // ---- persist ----
   useEffect(() => {
@@ -203,17 +187,6 @@ export function Editor({ meta, onBack }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const addPdf = async (f: File) => {
-    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') {
-      flash('PDF ファイルを選んでください')
-      return
-    }
-    await savePdfFile(meta.id, f)
-    setDeck(null)
-    setProgress('PDF を読み込み中…')
-    setReloadKey((k) => k + 1)
-  }
-
   const open = comments.filter((c) => !c.resolved).length
   const draftRect = draft?.target.type === 'region' && draft.target.slide === current ? draft.target.rect : null
   const activeGap = draft?.target.type === 'gap' ? draft.target.after : null
@@ -256,25 +229,6 @@ export function Editor({ meta, onBack }: Props) {
         <div className="rgroup">
           <div className="rbtns">
             <RBtn icon={showMarks ? '◉' : '○'} label="注釈を表示" sub={showMarks ? 'オン' : 'オフ'} onClick={() => setShowMarks(!showMarks)} />
-            {meta.fileType === 'pptx' && (
-              <RBtn
-                icon="▣"
-                label={pdfMode ? 'PDF を差し替え' : 'PDF で正確に表示'}
-                sub={pdfMode ? 'PDF で表示中' : 'PowerPoint の見た目'}
-                onClick={() => pdfInputRef.current?.click()}
-              />
-            )}
-            <input
-              ref={pdfInputRef}
-              type="file"
-              accept=".pdf,application/pdf"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (f) addPdf(f)
-              }}
-            />
           </div>
           <div className="rgroup-label">表示</div>
         </div>
@@ -289,26 +243,7 @@ export function Editor({ meta, onBack }: Props) {
         </div>
       </div>
 
-      {deck && meta.fileType === 'pptx' && !pdfMode && (
-        <div className="infobar">
-          <span>
-            ブラウザでの再現表示のため、PowerPoint と見た目が違うことがあります。PowerPoint で「PDF として保存」したファイルを追加すると、そのままの見た目で表示できます。
-          </span>
-          <button className="btn sm primary" onClick={() => pdfInputRef.current?.click()}>
-            PDF を追加
-          </button>
-        </div>
-      )}
-      {warning && (
-        <div className="infobar warn">
-          <span>{warning}</span>
-          <button className="btn sm" onClick={() => setWarning(null)}>
-            閉じる
-          </button>
-        </div>
-      )}
       <main className="workspace">
-        <div ref={hostRef} className="render-host" aria-hidden />
         {error ? (
           <div className="center-msg">
             <p>読み込みに失敗しました: {error}</p>

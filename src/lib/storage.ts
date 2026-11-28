@@ -38,7 +38,8 @@ const INDEX_KEY = 'decks'
 
 export async function listDecks(): Promise<DeckMeta[]> {
   const list = (await get<DeckMeta[]>(INDEX_KEY)) ?? []
-  return list.sort((a, b) => b.updatedAt - a.updatedAt)
+  // 以前の版で読み込んだ PPTX は表示しない
+  return list.filter((d) => d.fileType === 'pdf').sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function saveDeck(meta: DeckMeta, file: Blob) {
@@ -62,11 +63,6 @@ export async function touchDeck(id: string, patch: Partial<DeckMeta> = {}) {
 }
 
 export const loadFile = (id: string) => get<Blob>(`file:${id}`)
-export const loadPdfFile = (id: string) => get<Blob>(`pdf:${id}`)
-export async function savePdfFile(id: string, pdf: Blob) {
-  await set(`pdf:${id}`, pdf)
-  await touchDeck(id, { hasPdf: true })
-}
 
 export async function loadComments(id: string): Promise<FeedbackComment[]> {
   return (await get<FeedbackComment[]>(`comments:${id}`)) ?? []
@@ -81,7 +77,6 @@ export async function deleteDeck(id: string) {
   await set(INDEX_KEY, list.filter((d) => d.id !== id))
   await del(`file:${id}`)
   await del(`comments:${id}`)
-  await del(`pdf:${id}`)
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)

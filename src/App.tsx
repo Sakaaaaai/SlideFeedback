@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { DeckMeta } from './types'
-import { deleteDeck, listDecks, saveDeck, savePdfFile, uid } from './lib/storage'
+import { deleteDeck, listDecks, saveDeck, uid } from './lib/storage'
 import { Editor } from './components/Editor'
 
 export default function App() {
@@ -39,30 +39,26 @@ export default function App() {
   }, [])
 
   const addFiles = async (files: File[]) => {
-    const ext = (f: File) => f.name.split('.').pop()?.toLowerCase()
-    const pptx = files.find((f) => ext(f) === 'pptx')
-    const pdf = files.find((f) => ext(f) === 'pdf')
-    if (!pptx && !pdf) {
-      setMessage(`「${files[0]?.name ?? ''}」は読み込めません。.pptx か .pdf のファイルを選んでください。`)
+    const pdf = files.find((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf')
+    if (!pdf) {
+      setMessage(`「${files[0]?.name ?? ''}」は読み込めません。PDF ファイルを選んでください（PowerPoint なら「ファイル → PDF として保存」）。`)
       return
     }
-    await addFile(pptx ?? pdf!, pptx ? pdf : undefined)
+    await addFile(pdf)
   }
 
-  const addFile = async (f: File, displayPdf?: File) => {
-    const ext = f.name.split('.').pop()?.toLowerCase() as 'pptx' | 'pdf'
+  const addFile = async (f: File) => {
     setMessage(null)
     setBusy(true)
     const meta: DeckMeta = {
       id: uid(),
       name: f.name,
-      fileType: ext,
+      fileType: 'pdf',
       createdAt: Date.now(),
       updatedAt: Date.now(),
       slideCount: 0,
     }
     await saveDeck(meta, f)
-    if (displayPdf) await savePdfFile(meta.id, displayPdf)
     setBusy(false)
     setOpenId(meta.id)
   }
@@ -111,8 +107,7 @@ export default function App() {
         <label className={`drop ${busy ? 'busy' : ''}`}>
           <input
             type="file"
-            accept=".pptx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            multiple
+            accept=".pdf,application/pdf"
             hidden
             onChange={(e) => {
               const fs = Array.from(e.target.files ?? [])
@@ -121,9 +116,9 @@ export default function App() {
             }}
           />
           <span className="drop-icon">⇪</span>
-          <b>{busy ? '保存中…' : 'PPTX / PDF をドロップ'}</b>
+          <b>{busy ? '保存中…' : 'スライドの PDF をドロップ'}</b>
           <span className="muted">またはクリックしてファイルを選択</span>
-          <span className="drop-tip">PPTX と、PowerPoint で書き出した PDF を一緒に選ぶと、PowerPoint と同じ見た目で表示されます</span>
+          <span className="drop-tip">PowerPoint・Keynote・Google スライドは「PDF として保存／ダウンロード」で書き出せます</span>
         </label>
         {message && <p className="home-msg">{message}</p>}
         <p className="home-sub">

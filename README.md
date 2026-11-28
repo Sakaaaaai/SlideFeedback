@@ -1,7 +1,11 @@
 # SlideFeedback
 
-AI が生成したスライド資料（PPTX / PDF）に、PowerPoint のような画面でレビューコメントを付け、
+AI が生成したスライド資料（PDF）に、PowerPoint のような画面でレビューコメントを付け、
 **生成 AI にそのまま渡せる修正指示**として書き出すための Web アプリです。
+
+## 対応ファイル
+
+PDF のみ。PowerPoint・Keynote・Google スライドの資料は PDF に書き出してから読み込みます（見た目が崩れず、囲んだ範囲の文字も PDF から取ります）。
 
 ## コメントを付けられる場所
 
@@ -36,9 +40,7 @@ npm run dev     # http://localhost:5173
 npm run build   # dist/ に静的ファイルを出力（どこにでも置ける）
 ```
 
-- PPTX の描画: [pptx-preview](https://www.npmjs.com/package/pptx-preview)（ブラウザ内で HTML に描画）
-- PPTX の本文・要素位置の解析: JSZip で XML を直接読む（レイアウト / マスターのプレースホルダー位置も解決）
-- PDF: pdf.js
+- PDF の描画・テキスト位置の抽出: pdf.js
 
 ### claude.ai アーティファクトとして公開する
 
@@ -48,10 +50,3 @@ npm run build:artifact   # dist-artifact/ に page.html・app.js・pdf.worker.mi
 
 `page.html` をページ本体、残りを同じ階層の補助ファイルとして Artifact に公開します（`downloads` 機能を宣言すると .md / .json の保存が使えます）。
 アーティファクト内では `alert` / `confirm` やリンクによるダウンロードが使えないため、確認は画面内で行い、保存は downloads 機能を使います。
-
-### PowerPoint と同じ見た目で表示する
-
-PPTX の描画はブラウザ内での再現のため、PowerPoint と見た目が異なることがあります
-（例: 色指定のないグラフの系列が表示されない）。
-PPTX と一緒に、PowerPoint で「PDF として保存」したファイルを読み込むと（同時に選ぶか、あとからリボンの「PDF で正確に表示」）、
-**見た目は PDF、本文や要素の位置は PPTX** から取ります。非表示スライドは PDF に出力されないため、PPTX 側でも除外して番号を合わせます。

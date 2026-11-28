@@ -22,7 +22,7 @@ export function ExportDialog(p: Props) {
     canSaveFiles().then(setSaveOk)
   }, [])
   const md = useMemo(() => toMarkdown(p.name, p.deck.slides, p.comments, opt), [p, opt])
-  const base = p.name.replace(/\.(pptx|pdf)$/i, '')
+  const base = p.name.replace(/\.pdf$/i, '')
 
   const json = () => toJSON(p.name, p.deck.slides, p.comments)
 

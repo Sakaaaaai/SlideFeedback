@@ -34,12 +34,9 @@ export interface SlideInfo {
   title: string
   texts: TextBlock[]
   notes?: string
-  hidden?: boolean // PowerPoint の非表示スライド（PDF には出力されない）
 }
 
-export type SlideRender =
-  | { kind: 'image'; src: string }
-  | { kind: 'dom'; el: HTMLElement; width: number; height: number }
+export type SlideRender = { kind: 'image'; src: string }
 
 export interface LoadedDeck {
   aspect: number // width / height
@@ -50,8 +47,7 @@ export interface LoadedDeck {
 export interface DeckMeta {
   id: string
   name: string
-  fileType: 'pptx' | 'pdf'
-  hasPdf?: boolean // PPTX に表示用の PDF を添えているか
+  fileType: 'pdf'
   createdAt: number
   updatedAt: number
   slideCount: number
