@@ -27,7 +27,7 @@
   --should: #f2a93b;
   --could: #8d99a6;
   --gap: var(--accent);
-  --range: #b48cff;
+  --range: var(--accent);
   --region: #2fcf7f;
   --rec: #ff4d4d;
   color-scheme: dark;
