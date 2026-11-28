@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Category, FeedbackComment, LoadedDeck, Priority, Target } from '../types'
 import { CATEGORY_LABEL, PRIORITY_LABEL } from '../types'
 import { describeRect, elementsInRect, relatesToSlide, targetLabel } from '../lib/feedback'
+import { getVoice, isVoiceReady, onVoiceReady, type VoiceState } from '../lib/host'
 
 export interface Draft {
   target: Target
@@ -26,7 +27,7 @@ interface Props {
   draft: Draft | null
   activeId: string | null
   hoverId: string | null
-  onDraft: (d: Draft | null) => void
+  onDraft: React.Dispatch<React.SetStateAction<Draft | null>>
   onSubmit: (d: Draft) => void
   onEdit: (c: FeedbackComment) => void
   onDelete: (id: string) => void
@@ -96,10 +97,21 @@ function Composer(p: Props & { draft: Draft; total: number }) {
   const { draft } = p
   const ta = useRef<HTMLTextAreaElement>(null)
   useEffect(() => ta.current?.focus(), [])
-  const set = (patch: Partial<Draft>) => p.onDraft({ ...draft, ...patch })
+  const set = (patch: Partial<Draft>) => p.onDraft((d) => (d ? { ...d, ...patch } : d))
   const t = draft.target
   const els = t.type === 'region' ? elementsInRect(p.deck.slides[t.slide], t.rect) : []
-  const submit = () => draft.body.trim() && p.onSubmit(draft)
+  const v = useVoice((text) =>
+    p.onDraft((d) => {
+      if (!d) return d
+      const body = d.body ? d.body + text : text.trimStart()
+      return { ...d, body }
+    }),
+  )
+  const submit = () => {
+    if (!draft.body.trim()) return
+    v.stop()
+    p.onSubmit(draft)
+  }
 
   return (
     <div className="composer">
@@ -112,10 +124,12 @@ function Composer(p: Props & { draft: Draft; total: number }) {
           対象: {els.map((e, i) => <span key={i} className="el-chip">{e.text ? clip(e.text) : e.name}</span>)}
         </div>
       )}
+      <div className="composer-input">
       <textarea
         ref={ta}
+        id="comment-body"
         value={draft.body}
-        placeholder="修正してほしい内容を書く（Ctrl / ⌘ + Enter で追加）"
+        placeholder={v.available ? '修正してほしい内容を書く、またはマイクで話す（⌘ / Ctrl + Enter で追加）' : '修正してほしい内容を書く（⌘ / Ctrl + Enter で追加）'}
         onChange={(e) => set({ body: e.target.value })}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
@@ -126,6 +140,25 @@ function Composer(p: Props & { draft: Draft; total: number }) {
         }}
         rows={4}
       />
+      {v.available && (
+        <button
+          type="button"
+          className={`mic ${v.state === 'listening' ? 'on' : v.state !== 'idle' ? 'busy' : ''}`}
+          onClick={v.toggle}
+          title={v.state === 'idle' ? '音声で入力（もう一度押すと停止）' : '音声入力を止める'}
+          aria-label={v.state === 'idle' ? '音声で入力' : '音声入力を止める'}
+          aria-pressed={v.state !== 'idle'}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+        </button>
+      )}
+      </div>
+      {v.partial && <div className="partial">{v.partial}…</div>}
+      {v.state === 'listening' && !v.partial && <div className="partial">聞き取り中… 話し終えたらマイクをもう一度押してください</div>}
+      {v.error && <div className="voice-note">{v.error}</div>}
       <div className="templates">
         {TEMPLATES[t.type].map((s) => (
           <button key={s} className="tpl" onClick={() => set({ body: draft.body ? `${draft.body}\n${s}` : s })}>
@@ -154,7 +187,13 @@ function Composer(p: Props & { draft: Draft; total: number }) {
         </select>
       </div>
       <div className="composer-actions">
-        <button className="btn sm" onClick={() => p.onDraft(null)}>
+        <button
+          className="btn sm"
+          onClick={() => {
+            v.stop()
+            p.onDraft(null)
+          }}
+        >
           キャンセル
         </button>
         <button className="btn primary sm" disabled={!draft.body.trim()} onClick={submit}>
@@ -163,6 +202,69 @@ function Composer(p: Props & { draft: Draft; total: number }) {
       </div>
     </div>
   )
+}
+
+const VOICE_ERRORS: Record<string, string> = {
+  not_granted: 'マイクが許可されていません。アーティファクトの「権限」メニューかブラウザの設定で許可してください。',
+  rate_limited: '音声入力が混み合っています。少し待ってからもう一度押してください。',
+  upstream_error: '音声を聞き取れませんでした。もう一度押してください。',
+  time_limit: '音声入力の時間上限に達しました。もう一度押すと続けられます。',
+}
+
+/** 音声入力。start() はクリック中に同期的に呼ぶ（間に await を挟まない） */
+function useVoice(onFinal: (text: string) => void) {
+  const [, force] = useState(0)
+  const [state, setState] = useState<VoiceState>('idle')
+  const [partial, setPartial] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [hidden, setHidden] = useState(false)
+  const finalRef = useRef(onFinal)
+  useEffect(() => {
+    finalRef.current = onFinal
+  })
+  useEffect(() => (isVoiceReady() ? undefined : onVoiceReady(() => force((n) => n + 1))), [])
+  const voice = getVoice()
+  useEffect(() => {
+    if (!voice) return
+    const offs = [
+      voice.onPartial((e) => setPartial(e.text)),
+      voice.onFinal((e) => finalRef.current(e.text)),
+      voice.onState((e) => {
+        setState(e.state)
+        if (e.state === 'idle') {
+          setPartial('')
+          if (e.reason === 'unavailable') setHidden(true)
+          else if (e.reason && VOICE_ERRORS[e.reason]) setError(VOICE_ERRORS[e.reason])
+        }
+      }),
+    ]
+    return () => {
+      offs.forEach((f) => f())
+      voice.stop()
+    }
+  }, [voice])
+  const toggle = () => {
+    if (!voice) return
+    setError(null)
+    if (state !== 'idle') {
+      voice.stop()
+      return
+    }
+    voice.start().catch((e: { code?: string }) => {
+      if (e?.code === 'unavailable') setHidden(true)
+      else if (e?.code && VOICE_ERRORS[e.code]) setError(VOICE_ERRORS[e.code])
+    })
+  }
+  return {
+    available: !!voice && !hidden,
+    state,
+    partial,
+    error,
+    toggle,
+    stop: () => {
+      if (voice && state !== 'idle') voice.stop()
+    },
+  }
 }
 
 function Card(p: Props & { c: FeedbackComment; num: number; total: number }) {

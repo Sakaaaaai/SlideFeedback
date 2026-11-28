@@ -1,53 +1,40 @@
 /* PowerPoint 風の 3 ペイン編集画面。色はすべてトークン経由 */
 :root {
-  --accent: #c43e1c;
-  --accent-dark: #a5341a;
-  --accent-soft: #fbe9e4;
-  --accent-soft-border: #f1a58f;
-  --on-accent: #ffffff;
-  --bg: #f3f2f1;
-  --workspace: #e6e5e3;
-  --panel: #ffffff;
-  --panel-2: #faf9f8;
-  --hover: #f3f2f1;
-  --line: #e7e5e3;
-  --line-strong: #c8c6c4;
-  --border: #d6d4d2;
-  --text: #252423;
-  --muted: #605e5c;
-  --resolved: #8a8886;
-  --ink: #323130;
-  --ink-fg: #ffffff;
+  /* 黒基調 + 緑の差し色（単一テーマ。スライドの紙面だけは白） */
+  --accent: #2fcf7f;
+  --accent-dark: #5fe0a0;
+  --accent-soft: #10291c;
+  --accent-soft-border: #1f6b45;
+  --on-accent: #04150c;
+  --bg: #111213;
+  --workspace: #0a0a0b;
+  --panel: #18191b;
+  --panel-2: #141517;
+  --hover: #232528;
+  --line: #2a2c30;
+  --line-strong: #3d4045;
+  --border: #2e3034;
+  --text: #ecedee;
+  --muted: #9a9fa6;
+  --resolved: #6c7178;
+  --ink: #ecedee;
+  --ink-fg: #111213;
   --shadow: #000000;
-  --titlebar: #c43e1c;
-  --titlebar-fg: #ffffff;
-  --paper: #ffffff; /* スライドの紙面はテーマに関係なく白 */
-  --must: #c50f1f;
-  --should: #ca5010;
-  --could: #498205;
-  --gap: #0f6cbd;
-  --range: #8764b8;
-  --region: #c43e1c;
+  --titlebar: #060607;
+  --titlebar-fg: #ecedee;
+  --paper: #ffffff;
+  --must: #ff5f5f;
+  --should: #f2a93b;
+  --could: #8d99a6;
+  --gap: #4ea8ff;
+  --range: #b48cff;
+  --region: #2fcf7f;
+  --rec: #ff4d4d;
+  color-scheme: dark;
   font-family: 'Segoe UI', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, system-ui, sans-serif;
   color: var(--text);
   font-size: 14px;
   line-height: 1.5;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --accent: #e8714f; --accent-dark: #f08a6b; --accent-soft: #3a2621; --accent-soft-border: #8a4532; --on-accent: #1b1a19;
-    --bg: #1f1e1d; --workspace: #141413; --panel: #292827; --panel-2: #222120; --hover: #34322f; --line: #3b3936;
-    --line-strong: #55524e; --border: #45423f; --text: #f1efed; --muted: #b3afaa; --resolved: #8a8783; --ink: #e8e6e3; --ink-fg: #1b1a19;
-    --shadow: #000000; --titlebar: #8f2e15; --titlebar-fg: #ffffff; --paper: #ffffff; --must: #ff6b6b; --should: #f0954f; --could: #8bc34a; --gap: #4fa3f0; --range: #b394e6; --region: #ef7a58;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --accent: #e8714f; --accent-dark: #f08a6b; --accent-soft: #3a2621; --accent-soft-border: #8a4532; --on-accent: #1b1a19;
-  --bg: #1f1e1d; --workspace: #141413; --panel: #292827; --panel-2: #222120; --hover: #34322f; --line: #3b3936;
-  --line-strong: #55524e; --border: #45423f; --text: #f1efed; --muted: #b3afaa; --resolved: #8a8783; --ink: #e8e6e3; --ink-fg: #1b1a19;
-  --shadow: #000000; --titlebar: #8f2e15; --titlebar-fg: #ffffff; --paper: #ffffff; --must: #ff6b6b; --should: #f0954f; --could: #8bc34a; --gap: #4fa3f0; --range: #b394e6; --region: #ef7a58;
-  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -71,7 +58,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .icon-btn:hover { background: var(--line); }
 .logo {
   display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 5px;
-  background: var(--titlebar-fg); color: var(--titlebar); font-weight: 800; font-size: 12px; letter-spacing: -.5px;
+  background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 12px; letter-spacing: -.5px;
 }
 
 /* ---------- Home ---------- */
@@ -324,3 +311,24 @@ button:focus-visible, .rbtn:focus-visible, input:focus-visible, select:focus-vis
   .modal-actions { flex-wrap: wrap; }
   .modal-actions .left { flex-basis: 100%; }
 }
+
+/* ---------- theme accents ---------- */
+.titlebar, .home-head { border-bottom: 2px solid var(--accent); }
+.author input { border: 1px solid var(--border); }
+.hero h2 { color: var(--text); }
+.drop { border-color: var(--line-strong); }
+
+/* ---------- voice input ---------- */
+.composer-input { position: relative; }
+.composer-input textarea { padding-right: 44px; }
+.mic {
+  position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); display: grid; place-items: center;
+}
+.mic:hover { color: var(--accent); border-color: var(--accent); }
+.mic svg { width: 16px; height: 16px; }
+.mic.on { background: var(--rec); border-color: var(--rec); color: #fff; animation: pulse 1.4s ease-in-out infinite; }
+.mic.busy { opacity: .7; }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rec) 50%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.partial { font-size: 12px; color: var(--muted); font-style: italic; min-height: 0; }
+.voice-note { font-size: 11px; color: var(--should); }
