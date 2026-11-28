@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DeckMeta } from './types'
 import { deleteDeck, listDecks, saveDeck, uid } from './lib/storage'
 import { Editor } from './components/Editor'
 import { InstallButton } from './components/InstallButton'
+import { onLaunchFiles } from './lib/host'
 
 export default function App() {
   const [decks, setDecks] = useState<DeckMeta[]>([])
@@ -63,6 +64,13 @@ export default function App() {
     setBusy(false)
     setOpenId(meta.id)
   }
+
+  // インストールしたアプリで PDF を開いたとき
+  const addFilesRef = useRef(addFiles)
+  useEffect(() => {
+    addFilesRef.current = addFiles
+  })
+  useEffect(() => onLaunchFiles((fs) => addFilesRef.current(fs)), [])
 
   const meta = decks.find((d) => d.id === openId)
   if (openId && meta) return <Editor key={meta.id} meta={meta} onBack={() => setOpenId(null)} />

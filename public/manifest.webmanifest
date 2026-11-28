@@ -1,0 +1,19 @@
+{
+  "name": "SlideFeedback",
+  "short_name": "SlideFeedback",
+  "description": "スライドの PDF にコメントを付けて、AI 向けの修正指示として書き出すレビューツール",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111213",
+  "theme_color": "#060607",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/pdf": [".pdf"] } }
+  ]
+}

@@ -216,6 +216,16 @@ export function onDesktopChange(f: () => void) {
 
 /** クリックの中から同期的に呼ぶ */
 export function requestInstall(): Promise<string> {
+  if (!desktop && pwaPrompt) {
+    const ev = pwaPrompt
+    ev.prompt()
+    return ev.userChoice.then((c) => {
+      pwaPrompt = null
+      installState = c.outcome === 'accepted' ? 'installed' : 'available'
+      if (c.outcome === 'accepted') notifyDesktop()
+      return c.outcome === 'accepted' ? 'installed' : 'cancelled'
+    })
+  }
   if (!desktop) return Promise.resolve('unavailable')
   return desktop.install.request().then(
     (r) => {
@@ -283,4 +293,45 @@ function drawAppIcon() {
   rr(146, 170, 42, 8, 4)
   g.fill()
   return cv.toDataURL('image/png')
+}
+
+// ---------- 独立したサイトとして開いたとき（PWA） ----------
+type InstallPromptEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
+let pwaPrompt: InstallPromptEvent | null = null
+const launchHandlers = new Set<(files: File[]) => void>()
+const pendingLaunch: File[] = []
+
+export function initPwa() {
+  if (inFrame) return
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {})
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    pwaPrompt = e as InstallPromptEvent
+    installState = 'available'
+    notifyDesktop()
+  })
+  window.addEventListener('appinstalled', () => {
+    pwaPrompt = null
+    installState = 'installed'
+    notifyDesktop()
+  })
+  // インストールしたアプリで PDF を「このアプリで開く」したとき
+  const lq = (window as unknown as { launchQueue?: { setConsumer(f: (p: { files: { getFile(): Promise<File> }[] }) => void): void } })
+    .launchQueue
+  lq?.setConsumer(async (params) => {
+    const files = await Promise.all((params.files ?? []).map((h) => h.getFile()))
+    if (!files.length) return
+    if (launchHandlers.size) launchHandlers.forEach((f) => f(files))
+    else pendingLaunch.push(...files)
+  })
+}
+
+export function onLaunchFiles(f: (files: File[]) => void) {
+  launchHandlers.add(f)
+  if (pendingLaunch.length) f(pendingLaunch.splice(0))
+  return () => {
+    launchHandlers.delete(f)
+  }
 }
