@@ -80,7 +80,7 @@ export function Stage(p: Props) {
               return (
                 <div
                   key={c.id}
-                  className={`mark ${on ? 'on' : ''} ${c.resolved ? 'resolved' : ''} pr-${c.priority}`}
+                  className={`mark ${on ? 'on' : ''} ${c.resolved ? 'resolved' : ''}`}
                   style={box(r)}
                   onClick={() => p.onPickComment(c.id)}
                   onMouseEnter={() => p.onHover(c.id)}

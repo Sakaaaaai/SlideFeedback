@@ -86,12 +86,11 @@ export function Editor({ meta, onBack }: Props) {
   const newDraft = useCallback(
     (target: Target) => {
       setActiveId(null)
-      setDraft((d) => ({
+      setDraft({
         target,
         body: '',
         category: target.type === 'gap' || target.type === 'range' ? 'structure' : target.type === 'region' ? 'design' : 'content',
-        priority: d?.priority && !d.editingId ? d.priority : 'should',
-      }))
+      })
     },
     [],
   )
@@ -101,7 +100,7 @@ export function Editor({ meta, onBack }: Props) {
     if (d.editingId) {
       setComments((cs) =>
         cs.map((c) =>
-          c.id === d.editingId ? { ...c, body: d.body.trim(), category: d.category, priority: d.priority, updatedAt: now } : c,
+          c.id === d.editingId ? { ...c, body: d.body.trim(), category: d.category, updatedAt: now } : c,
         ),
       )
       setActiveId(d.editingId)
@@ -111,7 +110,6 @@ export function Editor({ meta, onBack }: Props) {
         target: d.target,
         body: d.body.trim(),
         category: d.category,
-        priority: d.priority,
         resolved: false,
         createdAt: now,
         updatedAt: now,
@@ -294,7 +292,7 @@ export function Editor({ meta, onBack }: Props) {
               hoverId={hoverId}
               onDraft={setDraft}
               onSubmit={submit}
-              onEdit={(c) => setDraft({ target: c.target, body: c.body, category: c.category, priority: c.priority, editingId: c.id })}
+              onEdit={(c) => setDraft({ target: c.target, body: c.body, category: c.category, editingId: c.id })}
               onDelete={(id) => setComments((cs) => cs.filter((c) => c.id !== id))}
               onToggleResolved={(id) =>
                 setComments((cs) => cs.map((c) => (c.id === id ? { ...c, resolved: !c.resolved, updatedAt: Date.now() } : c)))

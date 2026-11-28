@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Category, FeedbackComment, LoadedDeck, Priority, Target } from '../types'
-import { CATEGORY_LABEL, PRIORITY_LABEL } from '../types'
+import type { Category, FeedbackComment, LoadedDeck, Target } from '../types'
+import { CATEGORY_LABEL } from '../types'
 import { describeRect, elementsInRect, relatesToSlide, targetLabel } from '../lib/feedback'
 import { getVoice, isVoiceReady, onVoiceReady, type VoiceState } from '../lib/host'
 
@@ -8,7 +8,6 @@ export interface Draft {
   target: Target
   body: string
   category: Category
-  priority: Priority
   editingId?: string
 }
 
@@ -152,16 +151,6 @@ function Composer(p: Props & { draft: Draft; total: number }) {
       {v.state === 'listening' && !v.partial && <div className="partial">聞き取り中… 話し終えたらマイクをもう一度押してください</div>}
       {v.error && <div className="voice-note">{v.error}</div>}
       <div className="composer-row">
-        <span className="lbl">優先度</span>
-        <div className="seg">
-          {(Object.keys(PRIORITY_LABEL) as Priority[]).map((k) => (
-            <button key={k} className={`${draft.priority === k ? 'on' : ''} pr-${k}`} onClick={() => set({ priority: k })}>
-              {PRIORITY_LABEL[k]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="composer-row">
         <span className="lbl">種類</span>
         <select value={draft.category} onChange={(e) => set({ category: e.target.value as Category })}>
           {(Object.keys(CATEGORY_LABEL) as Category[]).map((k) => (
@@ -272,7 +261,6 @@ function Card(p: Props & { c: FeedbackComment; num: number; total: number }) {
       <div className="card-head">
         <span className="card-num">{p.num}</span>
         <TargetChip t={c.target} total={p.total} />
-        <span className={`pri pr-${c.priority}`}>{PRIORITY_LABEL[c.priority]}</span>
         <span className="cat">{CATEGORY_LABEL[c.category]}</span>
       </div>
       <div className="card-body">{c.body}</div>

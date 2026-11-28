@@ -1,5 +1,5 @@
 import type { FeedbackComment, Rect, SlideInfo, Target, TextBlock } from '../types'
-import { CATEGORY_LABEL, PRIORITY_LABEL } from '../types'
+import { CATEGORY_LABEL } from '../types'
 
 export function targetLabel(t: Target, total: number): string {
   switch (t.type) {
@@ -91,7 +91,6 @@ export interface ExportOptions {
 export const AI_PROMPT = `以下は、あなたが作成したスライド資料に対するレビューコメントです。
 各コメントの「対象」に従って該当箇所を修正し、修正後のスライド資料を作り直してください。
 
-- 優先度「必須」は必ず反映し、「推奨」はできる限り反映し、「任意」は判断して反映してください。
 - 「X と Y の間」へのコメントは、その位置へのスライド追加・つなぎの改善などの指示です。
 - 「スライド A〜B」へのコメントは、その範囲のスライドに共通して適用してください。
 - 「一部」へのコメントは、記載の位置（スライド左上を原点とした割合）と対象要素の箇所への指示です。
@@ -99,7 +98,7 @@ export const AI_PROMPT = `以下は、あなたが作成したスライド資料
 - 最後に、各コメントへの対応内容を一覧で報告してください。`
 
 function line(c: FeedbackComment, slides: SlideInfo[], n: number) {
-  const tags = `[${PRIORITY_LABEL[c.priority]}/${CATEGORY_LABEL[c.category]}]${c.resolved ? '[対応済み]' : ''}`
+  const tags = `[${CATEGORY_LABEL[c.category]}]${c.resolved ? '[対応済み]' : ''}`
   const out: string[] = []
   const t = c.target
   let head = ''
@@ -121,7 +120,7 @@ export function toMarkdown(deckName: string, slides: SlideInfo[], comments: Feed
   if (opt.includePrompt) out.push(AI_PROMPT, '', '---', '')
   out.push(`# レビューコメント: ${deckName}`, '')
   out.push(`- スライド枚数: ${total}`)
-  out.push(`- コメント数: ${list.length}（必須 ${list.filter((c) => c.priority === 'must').length}）`, '')
+  out.push(`- コメント数: ${list.length}`, '')
 
   // グループ化（見出し単位）
   const groups = new Map<string, { title: string; items: FeedbackComment[]; slide?: number }>()

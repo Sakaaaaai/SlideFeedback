@@ -8,14 +8,12 @@ export type Target =
   | { type: 'range'; from: number; to: number } // 0-based inclusive
 
 export type Category = 'content' | 'structure' | 'design' | 'wording' | 'data' | 'other'
-export type Priority = 'must' | 'should' | 'could'
 
 export interface FeedbackComment {
   id: string
   target: Target
   body: string
   category: Category
-  priority: Priority
   resolved: boolean
   author?: string
   createdAt: number
@@ -60,10 +58,4 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   wording: '表現・誤字',
   data: 'データ・図表',
   other: 'その他',
-}
-
-export const PRIORITY_LABEL: Record<Priority, string> = {
-  must: '必須',
-  should: '推奨',
-  could: '任意',
 }

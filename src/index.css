@@ -26,7 +26,7 @@
   --must: #ff5f5f;
   --should: #f2a93b;
   --could: #8d99a6;
-  --gap: #4ea8ff;
+  --gap: var(--accent);
   --range: #b48cff;
   --region: #2fcf7f;
   --rec: #ff4d4d;
@@ -172,8 +172,6 @@ input, select, textarea { font: inherit; color: inherit; }
   position: absolute; border: 2px solid var(--region); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 2px; cursor: pointer;
   transition: background .1s;
 }
-.mark.pr-must { border-color: var(--must); }
-.mark.pr-could { border-style: dashed; }
 .mark.on { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .mark.resolved { border-color: var(--resolved); border-style: dotted; background: transparent; }
 .mark.draft { border: 2px dashed var(--region); background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: none; }
@@ -181,7 +179,6 @@ input, select, textarea { font: inherit; color: inherit; }
   position: absolute; left: -2px; top: -2px; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50% 50% 50% 0;
   background: var(--region); color: var(--on-accent); font-size: 11px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow) 30%, transparent);
 }
-.mark.pr-must .mark-num { background: var(--must); }
 .mark.resolved .mark-num { background: var(--resolved); }
 
 /* ---------- Comment pane ---------- */
@@ -205,12 +202,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .composer-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .composer-row .lbl { width: 40px; color: var(--muted); }
 .composer-row select { border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; background: var(--panel); }
-.seg { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
-.seg button { border: 0; background: var(--panel); padding: 3px 12px; font-size: 12px; border-left: 1px solid var(--border); }
-.seg button:first-child { border-left: 0; }
-.seg button.on.pr-must { background: var(--must); color: var(--on-accent); }
-.seg button.on.pr-should { background: var(--should); color: var(--on-accent); }
-.seg button.on.pr-could { background: var(--could); color: var(--on-accent); }
 .composer-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
 .card { border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; background: var(--panel); cursor: pointer; transition: border-color .1s, box-shadow .1s; }
@@ -232,10 +223,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .tchip.t-region { background: var(--panel); color: var(--region); border: 1px solid var(--region); }
 .tchip.t-gap { background: var(--gap); }
 .tchip.t-range { background: var(--range); }
-.pri { font-size: 11px; font-weight: 600; }
-.pri.pr-must { color: var(--must); }
-.pri.pr-should { color: var(--should); }
-.pri.pr-could { color: var(--could); }
 .cat { font-size: 11px; color: var(--muted); }
 
 /* ---------- Modal / toast ---------- */
