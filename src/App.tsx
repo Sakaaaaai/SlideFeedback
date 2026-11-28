@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { DeckMeta } from './types'
 import { deleteDeck, listDecks, saveDeck, uid } from './lib/storage'
 import { Editor } from './components/Editor'
+import { InstallButton } from './components/InstallButton'
 
 export default function App() {
   const [decks, setDecks] = useState<DeckMeta[]>([])
@@ -97,6 +98,8 @@ export default function App() {
       <header className="home-head">
         <span className="logo">SF</span>
         <h1>SlideFeedback</h1>
+        <span className="grow" />
+        <InstallButton />
       </header>
       <section className="hero">
         <h2>AI が作ったスライドに、指で差すようにフィードバック</h2>

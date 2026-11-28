@@ -2,9 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { initVoice } from './lib/host'
+import { initDesktop, initVoice } from './lib/host'
 
 initVoice()
+initDesktop()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

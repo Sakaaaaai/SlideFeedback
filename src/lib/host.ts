@@ -168,3 +168,119 @@ function webSpeech(): Voice | null {
     onState: (h) => sub(states, h),
   }
 }
+
+// ---------- デスクトップアプリ ----------
+type InstallState = 'available' | 'installed' | 'unavailable'
+type DesktopNS = {
+  install: { state(): Promise<InstallState>; request(): Promise<'installed' | 'cancelled' | 'unavailable' | 'failed'> }
+  window?: { setOptions(o: Record<string, unknown>): Promise<void> }
+  app?: { dock: { setIcon(png: string): Promise<unknown>; setBadge(t: string): Promise<boolean> } }
+}
+
+let desktop: DesktopNS | null = null
+let installState: InstallState = 'unavailable'
+const desktopListeners = new Set<() => void>()
+const notifyDesktop = () => desktopListeners.forEach((f) => f())
+
+export function initDesktop(tries = 0) {
+  const c = (window as unknown as { claude?: ClaudeGlobal }).claude
+  if (!c) {
+    if (inFrame && tries < 10) setTimeout(() => initDesktop(tries + 1), 200)
+    return
+  }
+  ;(c.use('desktop') as Promise<DesktopNS | null>)
+    .then(async (d) => {
+      desktop = d
+      if (!d) return
+      if (d.app?.dock) {
+        // インストール済みアプリのウィンドウ内
+        installState = 'installed'
+        d.app.dock.setIcon(drawAppIcon()).catch(() => {})
+        d.window?.setOptions({ width: 1440, height: 900, minWidth: 900, minHeight: 600 }).catch(() => {})
+      } else {
+        installState = await d.install.state().catch(() => 'unavailable' as const)
+      }
+      notifyDesktop()
+    })
+    .catch(() => {})
+}
+
+export const isDesktopApp = () => !!desktop?.app?.dock
+export const getInstallState = () => installState
+export function onDesktopChange(f: () => void) {
+  desktopListeners.add(f)
+  return () => {
+    desktopListeners.delete(f)
+  }
+}
+
+/** クリックの中から同期的に呼ぶ */
+export function requestInstall(): Promise<string> {
+  if (!desktop) return Promise.resolve('unavailable')
+  return desktop.install.request().then(
+    (r) => {
+      if (r === 'installed') {
+        installState = 'installed'
+        notifyDesktop()
+      }
+      return r
+    },
+    () => 'failed',
+  )
+}
+
+export function setDockBadge(text: string) {
+  desktop?.app?.dock.setBadge(text).catch(() => {})
+}
+
+/** 黒地に白いスライドと緑の吹き出し */
+function drawAppIcon() {
+  const S = 256
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = S
+  const g = cv.getContext('2d')!
+  const rr = (x: number, y: number, w: number, h: number, r: number) => {
+    g.beginPath()
+    g.roundRect(x, y, w, h, r)
+  }
+  rr(8, 8, 240, 240, 54)
+  g.fillStyle = '#0d0e0f'
+  g.fill()
+  g.lineWidth = 3
+  g.strokeStyle = '#26292d'
+  g.stroke()
+  // スライド
+  rr(40, 62, 150, 100, 10)
+  g.fillStyle = '#f4f5f6'
+  g.fill()
+  g.fillStyle = '#c9ced3'
+  rr(56, 80, 70, 10, 4)
+  g.fill()
+  rr(56, 100, 104, 7, 3)
+  g.fill()
+  rr(56, 115, 88, 7, 3)
+  g.fill()
+  // 囲み
+  g.setLineDash([8, 6])
+  g.strokeStyle = '#2fcf7f'
+  g.lineWidth = 5
+  rr(110, 108, 64, 40, 4)
+  g.stroke()
+  g.setLineDash([])
+  // 吹き出し
+  rr(128, 132, 96, 68, 18)
+  g.fillStyle = '#2fcf7f'
+  g.fill()
+  g.beginPath()
+  g.moveTo(150, 196)
+  g.lineTo(140, 222)
+  g.lineTo(172, 198)
+  g.closePath()
+  g.fill()
+  g.fillStyle = '#04150c'
+  rr(146, 152, 60, 8, 4)
+  g.fill()
+  rr(146, 170, 42, 8, 4)
+  g.fill()
+  return cv.toDataURL('image/png')
+}

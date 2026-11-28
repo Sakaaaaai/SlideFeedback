@@ -7,6 +7,8 @@ import { Thumbnails } from './Thumbnails'
 import { Stage } from './Stage'
 import { CommentPane, type Draft } from './CommentPane'
 import { ExportDialog } from './ExportDialog'
+import { InstallButton } from './InstallButton'
+import { setDockBadge } from '../lib/host'
 
 interface Props {
   meta: DeckMeta
@@ -186,6 +188,10 @@ export function Editor({ meta, onBack }: Props) {
   })
 
   const open = comments.filter((c) => !c.resolved).length
+  useEffect(() => {
+    setDockBadge(open ? String(open) : '')
+    return () => setDockBadge('')
+  }, [open])
   const draftRect = draft?.target.type === 'region' && draft.target.slide === current ? draft.target.rect : null
   const activeGap = draft?.target.type === 'gap' ? draft.target.after : null
 
@@ -200,6 +206,7 @@ export function Editor({ meta, onBack }: Props) {
           {meta.name}
         </div>
         <div className="titlebar-right">
+          <InstallButton />
         </div>
       </header>
 
