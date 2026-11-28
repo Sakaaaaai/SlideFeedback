@@ -102,8 +102,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .brand:hover { background: color-mix(in srgb, var(--titlebar-fg) 15%, transparent); }
 .doc-name { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; opacity: .95; }
 .titlebar-right { display: flex; align-items: center; gap: 8px; }
-.author { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.author input { width: 130px; border: 0; border-radius: 4px; padding: 3px 8px; background: var(--panel); color: var(--text); }
 
 .ribbon { display: flex; background: var(--panel); border-bottom: 1px solid var(--border); padding: 6px 8px 0; flex: none; overflow-x: auto; }
 .rgroup { display: flex; flex-direction: column; border-right: 1px solid var(--line); padding: 0 8px; }
@@ -207,9 +205,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .el-chip { background: var(--hover); border-radius: 3px; padding: 0 6px; color: var(--text); }
 .composer textarea { width: 100%; resize: vertical; border: 1px solid var(--border); border-radius: 4px; padding: 8px; min-height: 80px; }
 .composer textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-.templates { display: flex; flex-wrap: wrap; gap: 4px; }
-.tpl { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; font-size: 11px; padding: 1px 9px; }
-.tpl:hover { border-color: var(--accent); color: var(--accent); }
 .composer-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .composer-row .lbl { width: 40px; color: var(--muted); }
 .composer-row select { border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; background: var(--panel); }
@@ -281,8 +276,7 @@ button:focus-visible, .rbtn:focus-visible, input:focus-visible, select:focus-vis
   .hero { padding-top: 32px; }
   .hero h2 { font-size: 22px; }
   .doc-name { display: none; }
-  .author input { width: 96px; }
-  .titlebar { justify-content: space-between; }
+    .titlebar { justify-content: space-between; }
   .rgroup.grow { align-items: flex-start; }
   .rgroup-label { display: none; }
   .rbtn { min-width: 64px; padding: 4px; }
@@ -314,7 +308,6 @@ button:focus-visible, .rbtn:focus-visible, input:focus-visible, select:focus-vis
 
 /* ---------- theme accents ---------- */
 .titlebar, .home-head { border-bottom: 2px solid var(--accent); }
-.author input { border: 1px solid var(--border); }
 .hero h2 { color: var(--text); }
 .drop { border-color: var(--line-strong); }
 

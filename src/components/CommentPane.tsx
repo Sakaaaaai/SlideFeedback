@@ -12,14 +12,6 @@ export interface Draft {
   editingId?: string
 }
 
-const TEMPLATES: Record<Target['type'], string[]> = {
-  deck: ['全体的に文字量を減らす', 'デザインのトーンを統一', '結論を最初に示す構成にする', '想定読者に合わせて専門用語を減らす'],
-  slide: ['メッセージが伝わりにくい', '情報量が多すぎる', 'このスライドは不要', '2枚に分割する', '図解にする'],
-  region: ['文字が小さい', '誤字・表記ゆれ', 'この部分は削除', '具体例・数値を入れる', '強調する', '配置・余白を整える'],
-  gap: ['ここにスライドを追加', '話のつながりが唐突', 'ここに区切り（セクション扉）を入れる', '前後を入れ替える'],
-  range: ['1枚にまとめる', 'デザインを統一する', '順番を入れ替える', '内容が重複している'],
-}
-
 interface Props {
   deck: LoadedDeck
   sorted: FeedbackComment[]
@@ -159,13 +151,6 @@ function Composer(p: Props & { draft: Draft; total: number }) {
       {v.partial && <div className="partial">{v.partial}…</div>}
       {v.state === 'listening' && !v.partial && <div className="partial">聞き取り中… 話し終えたらマイクをもう一度押してください</div>}
       {v.error && <div className="voice-note">{v.error}</div>}
-      <div className="templates">
-        {TEMPLATES[t.type].map((s) => (
-          <button key={s} className="tpl" onClick={() => set({ body: draft.body ? `${draft.body}\n${s}` : s })}>
-            {s}
-          </button>
-        ))}
-      </div>
       <div className="composer-row">
         <span className="lbl">優先度</span>
         <div className="seg">
@@ -293,7 +278,6 @@ function Card(p: Props & { c: FeedbackComment; num: number; total: number }) {
       <div className="card-body">{c.body}</div>
       <div className="card-foot">
         <span className="muted small">
-          {c.author ? `${c.author} · ` : ''}
           {new Date(c.updatedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
         </span>
         <span className="card-actions" onClick={(e) => e.stopPropagation()}>

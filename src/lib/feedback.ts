@@ -109,7 +109,7 @@ function line(c: FeedbackComment, slides: SlideInfo[], n: number) {
     if (els.length) head += ` / 対象要素: ${els.map((e) => (e.text ? `「${clip(e.text, 40)}」` : e.name)).join('、')}`
   } else if (t.type === 'slide') head = 'スライド全体'
   const body = c.body.trim().split('\n')
-  out.push(`${n}. ${tags}${head ? ` ${head}` : ''}${c.author ? `（${c.author}）` : ''}`)
+  out.push(`${n}. ${tags}${head ? ` ${head}` : ''}`)
   for (const b of body) out.push(`   ${b}`)
   return out.join('\n')
 }

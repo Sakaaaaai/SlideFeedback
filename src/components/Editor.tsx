@@ -34,13 +34,6 @@ export function Editor({ meta, onBack }: Props) {
     setToast(msg)
     setTimeout(() => setToast(null), 2400)
   }
-  const [author, setAuthor] = useState(() => {
-    try {
-      return localStorage.getItem('sf.author') ?? ''
-    } catch {
-      return ''
-    }
-  })
 
   // ---- load ----
   useEffect(() => {
@@ -80,14 +73,6 @@ export function Editor({ meta, onBack }: Props) {
     }, 300)
     return () => clearTimeout(t)
   }, [comments, loadedComments, meta.id])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('sf.author', author)
-    } catch {
-      /* ignore */
-    }
-  }, [author])
 
   const sorted = useMemo(() => sortComments(comments), [comments])
   const n = deck?.slides.length ?? 0
@@ -133,7 +118,6 @@ export function Editor({ meta, onBack }: Props) {
         category: d.category,
         priority: d.priority,
         resolved: false,
-        author: author.trim() || undefined,
         createdAt: now,
         updatedAt: now,
       }
@@ -223,10 +207,6 @@ export function Editor({ meta, onBack }: Props) {
           {meta.name}
         </div>
         <div className="titlebar-right">
-          <label className="author">
-            レビュアー
-            <input value={author} placeholder="名前（任意）" onChange={(e) => setAuthor(e.target.value)} />
-          </label>
         </div>
       </header>
 
