@@ -34,6 +34,7 @@ export interface SlideInfo {
   title: string
   texts: TextBlock[]
   notes?: string
+  hidden?: boolean // PowerPoint の非表示スライド（PDF には出力されない）
 }
 
 export type SlideRender =
@@ -50,6 +51,7 @@ export interface DeckMeta {
   id: string
   name: string
   fileType: 'pptx' | 'pdf'
+  hasPdf?: boolean // PPTX に表示用の PDF を添えているか
   createdAt: number
   updatedAt: number
   slideCount: number

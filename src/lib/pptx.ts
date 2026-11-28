@@ -194,7 +194,8 @@ export async function parsePptx(buf: ArrayBuffer): Promise<{ aspect: number; sli
         notes = body.map((b) => paragraphsText(b)).join('\n').trim() || undefined
       }
     }
-    slides.push({ index: slides.length, title: (titleBlock?.text ?? '').split('\n')[0].slice(0, 80), texts, notes })
+    const hidden = doc.documentElement.getAttribute('show') === '0'
+    slides.push({ index: slides.length, title: (titleBlock?.text ?? '').split('\n')[0].slice(0, 80), texts, notes, hidden })
   }
   return { aspect: W / H, slides }
 }
@@ -225,4 +226,22 @@ export async function loadPptx(buf: ArrayBuffer, host: HTMLElement): Promise<Loa
   const n = Math.max(slides.length, renders.length)
   while (slides.length < n) slides.push({ index: slides.length, title: '', texts: [] })
   return { aspect, slides, renders }
+}
+
+/** 見た目は PowerPoint から書き出した PDF、本文・要素位置は PPTX から取る */
+export async function loadPptxWithPdf(
+  pptxBuf: ArrayBuffer,
+  pdf: LoadedDeck,
+): Promise<{ deck: LoadedDeck; warning: string | null }> {
+  const { slides: all } = await parsePptx(pptxBuf)
+  const visible = all.filter((s) => !s.hidden)
+  const n = pdf.renders.length
+  let warning: string | null = null
+  if (visible.length !== n)
+    warning = `PPTX（表示スライド ${visible.length} 枚）と PDF（${n} ページ）の枚数が合いません。同じ資料から書き出した PDF か確認してください。`
+  const slides: SlideInfo[] = Array.from({ length: n }, (_, i) => {
+    const s = visible[i] ?? pdf.slides[i]
+    return { ...s, index: i, hidden: undefined }
+  })
+  return { deck: { aspect: pdf.aspect, slides, renders: pdf.renders }, warning }
 }
