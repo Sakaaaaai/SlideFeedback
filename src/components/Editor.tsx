@@ -22,8 +22,7 @@ export function Editor({ meta, onBack }: Props) {
   const [comments, setComments] = useState<FeedbackComment[]>([])
   const [loadedComments, setLoadedComments] = useState(false)
   const [current, setCurrent] = useState(0)
-  const [selection, setSelection] = useState<{ from: number; to: number } | null>(null)
-  const [anchor, setAnchor] = useState(0)
+  const [selection, setSelection] = useState<number[] | null>(null) // 選んだスライド（飛び飛び可）
   const [draft, setDraft] = useState<Draft | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -80,7 +79,6 @@ export function Editor({ meta, onBack }: Props) {
       const k = Math.max(0, Math.min(n - 1, i))
       setCurrent(k)
       setSelection(null)
-      setAnchor(k)
     },
     [n],
   )
@@ -88,11 +86,7 @@ export function Editor({ meta, onBack }: Props) {
   const newDraft = useCallback(
     (target: Target) => {
       setActiveId(null)
-      setDraft({
-        target,
-        body: '',
-        category: target.type === 'gap' || target.type === 'range' ? 'structure' : target.type === 'region' ? 'design' : 'content',
-      })
+      setDraft({ target, body: '', key: uid() })
     },
     [],
   )
@@ -102,7 +96,7 @@ export function Editor({ meta, onBack }: Props) {
     if (d.editingId) {
       setComments((cs) =>
         cs.map((c) =>
-          c.id === d.editingId ? { ...c, body: d.body.trim(), category: d.category, updatedAt: now } : c,
+          c.id === d.editingId ? { ...c, target: d.target, body: d.body.trim(), updatedAt: now } : c,
         ),
       )
       setActiveId(d.editingId)
@@ -111,7 +105,6 @@ export function Editor({ meta, onBack }: Props) {
         id: uid(),
         target: d.target,
         body: d.body.trim(),
-        category: d.category,
         resolved: false,
         createdAt: now,
         updatedAt: now,
@@ -128,20 +121,35 @@ export function Editor({ meta, onBack }: Props) {
     const t = c.target
     if (t.type === 'slide' || t.type === 'region') go(t.slide)
     else if (t.type === 'range') {
-      setCurrent(t.from)
-      setSelection({ from: t.from, to: t.to })
+      setCurrent(t.slides[0] ?? 0)
+      setSelection(t.slides)
     } else if (t.type === 'gap') setCurrent(Math.max(0, Math.min(n - 1, t.after - (t.after >= n ? 1 : 0))))
   }
 
-  const onSelectThumb = (i: number, shift: boolean) => {
-    if (shift) {
-      setSelection({ from: Math.min(anchor, i), to: Math.max(anchor, i) })
-      setCurrent(i)
-    } else go(i)
+  /** Shift + クリック: そのスライドを選択に足す／外す（間は埋めない） */
+  const toggleSelect = (i: number, addOnly = false) => {
+    const base = selection ?? [current]
+    const removing = base.includes(i) && !addOnly
+    const next = (removing ? base.filter((x) => x !== i) : base.includes(i) ? base : [...base, i]).sort((a, b) => a - b)
+    setSelection(next.length ? next : null)
+    // 外したスライドに表示が残ると選ばれて見えるので、残っている選択へ移る
+    if (!removing) setCurrent(i)
+    else if (next.length && !next.includes(current)) setCurrent(next.reduce((a, b) => (Math.abs(b - i) < Math.abs(a - i) ? b : a)))
   }
+  const onSelectThumb = (i: number, shift: boolean) => (shift ? toggleSelect(i) : go(i))
+  const multi = !!selection && selection.length > 1
 
   const rangeComment = () => {
-    if (selection) newDraft(selection.from === selection.to ? { type: 'slide', slide: selection.from } : { type: 'range', ...selection })
+    if (!selection?.length) return
+    newDraft(selection.length === 1 ? { type: 'slide', slide: selection[0] } : { type: 'range', slides: selection })
+  }
+
+  /** 囲み終わったとき。Shift を押していれば今の下書きに箇所を足す */
+  const onRegion = (rect: Rect, shift: boolean) => {
+    const t = draft?.target
+    if (shift && draft && t?.type === 'region' && t.slide === current) {
+      setDraft({ ...draft, target: { ...t, rects: [...t.rects, rect] } })
+    } else newDraft({ type: 'region', slide: current, rects: [rect] })
   }
 
   // ---- keyboard ----
@@ -153,23 +161,17 @@ export function Editor({ meta, onBack }: Props) {
       const k = e.key
       if (k === 'ArrowDown' || k === 'ArrowRight' || k === 'PageDown') {
         e.preventDefault()
-        if (e.shiftKey) {
-          const to = Math.min(n - 1, current + 1)
-          setSelection({ from: Math.min(anchor, to), to: Math.max(anchor, to) })
-          setCurrent(to)
-        } else go(current + 1)
+        if (e.shiftKey) toggleSelect(Math.min(n - 1, current + 1), true)
+        else go(current + 1)
       } else if (k === 'ArrowUp' || k === 'ArrowLeft' || k === 'PageUp') {
         e.preventDefault()
-        if (e.shiftKey) {
-          const to = Math.max(0, current - 1)
-          setSelection({ from: Math.min(anchor, to), to: Math.max(anchor, to) })
-          setCurrent(to)
-        } else go(current - 1)
+        if (e.shiftKey) toggleSelect(Math.max(0, current - 1), true)
+        else go(current - 1)
       } else if (k === 'Home') go(0)
       else if (k === 'End') go(n - 1)
       else if (k === 'c' || k === 'C') {
         e.preventDefault()
-        if (selection && selection.to > selection.from) rangeComment()
+        if (multi) rangeComment()
         else newDraft({ type: 'slide', slide: current })
       } else if (k === 'g' || k === 'G') {
         e.preventDefault()
@@ -192,7 +194,7 @@ export function Editor({ meta, onBack }: Props) {
     setDockBadge(open ? String(open) : '')
     return () => setDockBadge('')
   }, [open])
-  const draftRect = draft?.target.type === 'region' && draft.target.slide === current ? draft.target.rect : null
+  const draftRects = draft?.target.type === 'region' && draft.target.slide === current ? draft.target.rects : []
   const activeGap = draft?.target.type === 'gap' ? draft.target.after : null
 
   return (
@@ -214,16 +216,14 @@ export function Editor({ meta, onBack }: Props) {
         <div className="rgroup">
           <div className="rbtns">
             <RBtn icon="▭" label="スライドに" sub="C / ダブルクリック" onClick={() => newDraft({ type: 'slide', slide: current })} disabled={!deck} />
-            <RBtn icon="⬚" label="一部分に" sub="スライド上をドラッグ" onClick={() => flash('スライド上をドラッグして、コメントしたい範囲を囲んでください')} disabled={!deck} />
+            <RBtn icon="⬚" label="一部分に" sub="ドラッグ（Shift で複数）" onClick={() => flash('スライド上をドラッグして囲んでください。Shift を押しながら囲むと、1 つのコメントに複数の箇所を指定できます')} disabled={!deck} />
             <RBtn icon="⇕" label="次との間に" sub="G" onClick={() => newDraft({ type: 'gap', after: current + 1 })} disabled={!deck} />
             <RBtn
               icon="☰"
               label="複数スライドに"
               sub="Shift + クリック"
               onClick={() =>
-                selection && selection.to > selection.from
-                  ? rangeComment()
-                  : newDraft({ type: 'range', from: current, to: Math.min(n - 1, current + 1) })
+                multi ? rangeComment() : flash('サムネイルを Shift + クリックして、コメントしたいスライドを選んでください（飛び飛びでも選べます）')
               }
               disabled={!deck}
             />
@@ -281,11 +281,11 @@ export function Editor({ meta, onBack }: Props) {
               deck={deck}
               current={current}
               comments={sorted}
-              draftRect={draftRect}
+              draftRects={draftRects}
               activeId={activeId}
               hoverId={hoverId}
               showMarks={showMarks}
-              onRegion={(rect: Rect) => newDraft({ type: 'region', slide: current, rect })}
+              onRegion={onRegion}
               onPickComment={(id) => setActiveId(id)}
               onSlideComment={() => newDraft({ type: 'slide', slide: current })}
               onHover={setHoverId}
@@ -299,7 +299,10 @@ export function Editor({ meta, onBack }: Props) {
               hoverId={hoverId}
               onDraft={setDraft}
               onSubmit={submit}
-              onEdit={(c) => setDraft({ target: c.target, body: c.body, category: c.category, editingId: c.id })}
+              onEdit={(c) => {
+                if (c.target.type === 'region') go(c.target.slide)
+                setDraft({ target: c.target, body: c.body, editingId: c.id, key: c.id })
+              }}
               onDelete={(id) => setComments((cs) => cs.filter((c) => c.id !== id))}
               onToggleResolved={(id) =>
                 setComments((cs) => cs.map((c) => (c.id === id ? { ...c, resolved: !c.resolved, updatedAt: Date.now() } : c)))

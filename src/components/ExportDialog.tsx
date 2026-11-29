@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FeedbackComment, LoadedDeck } from '../types'
-import { toJSON, toMarkdown, type ExportOptions } from '../lib/feedback'
+import { normalizeComment, toJSON, toMarkdown, type ExportOptions } from '../lib/feedback'
 import { canSaveFiles, saveFile } from '../lib/host'
 
 interface Props {
@@ -54,7 +54,7 @@ export function ExportDialog(p: Props) {
   const importJson = async (f: File) => {
     try {
       const data = JSON.parse(await f.text())
-      const cs: FeedbackComment[] = (data.comments ?? []).map(({ targetLabel: _l, elements: _e, ...c }: any) => c)
+      const cs: FeedbackComment[] = (data.comments ?? []).map(({ targetLabel: _l, elements: _e, ...c }: any) => normalizeComment(c))
       if (!cs.every((c) => c.id && c.target && typeof c.body === 'string')) throw new Error('形式が違います')
       p.onImport(cs)
       setNote(`${cs.length} 件のコメントを読み込みました（同じコメントは新しい内容で上書き）。`)

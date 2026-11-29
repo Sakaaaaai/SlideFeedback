@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import type { FeedbackComment, LoadedDeck } from '../types'
 import { SlideCanvas } from './SlideCanvas'
+import { slidesLabel } from '../lib/feedback'
 
 interface Props {
   deck: LoadedDeck
   comments: FeedbackComment[]
   current: number
-  selection: { from: number; to: number } | null
+  selection: number[] | null
   activeGap: number | null
   onSelect: (i: number, shift: boolean) => void
   onGap: (after: number) => void
@@ -24,9 +25,10 @@ export function Thumbnails(p: Props) {
   const slideCount = (i: number) =>
     comments.filter((c) => !c.resolved && (c.target.type === 'slide' || c.target.type === 'region') && c.target.slide === i).length
   const gapCount = (a: number) => comments.filter((c) => !c.resolved && c.target.type === 'gap' && c.target.after === a).length
-  const ranges = comments.filter((c) => c.target.type === 'range' && !c.resolved).map((c) => c.target as { from: number; to: number })
-  const inRange = (i: number) => ranges.some((r) => r.from <= i && i <= r.to)
-  const gapInRange = (a: number) => ranges.some((r) => r.from < a && a <= r.to)
+  const ranges = comments.filter((c) => c.target.type === 'range' && !c.resolved).map((c) => (c.target as { slides: number[] }).slides)
+  const inRange = (i: number) => ranges.some((r) => r.includes(i))
+  // 前後どちらも同じ範囲に入っている間だけつなげて見せる
+  const gapInRange = (a: number) => ranges.some((r) => r.includes(a - 1) && r.includes(a))
 
   const { current } = p
   useEffect(() => {
@@ -34,7 +36,7 @@ export function Thumbnails(p: Props) {
   }, [current])
 
   const sel = p.selection
-  const multi = sel && sel.to > sel.from
+  const multi = !!sel && sel.length > 1
 
   const gap = (a: number) => {
     const cnt = gapCount(a)
@@ -56,7 +58,7 @@ export function Thumbnails(p: Props) {
       <div className="thumbs-list" ref={listRef}>
         {deck.slides.map((s, i) => {
           const cnt = slideCount(i)
-          const selected = sel && sel.from <= i && i <= sel.to
+          const selected = !!sel?.includes(i)
           return (
             <div key={i} className="thumb-block">
               {gap(i)}
@@ -76,19 +78,16 @@ export function Thumbnails(p: Props) {
           )
         })}
         {gap(n)}
-        <div className="thumbs-hint">Shift + クリックで複数スライドを選択</div>
+        <div className="thumbs-hint">Shift + クリックで複数スライドを選択（飛び飛びでも可、もう一度で解除）</div>
       </div>
       {multi && (
         <div className="range-bar">
           <div>
-            <b>
-              {sel.from + 1}〜{sel.to + 1}
-            </b>{' '}
-            を選択中
+            <b>{slidesLabel(sel!)}</b>（{sel!.length} 枚）を選択中
           </div>
           <div className="range-actions">
             <button className="btn primary sm" onClick={p.onRangeComment}>
-              範囲にコメント
+              まとめてコメント
             </button>
             <button className="btn sm" onClick={p.onClearSelection}>
               解除

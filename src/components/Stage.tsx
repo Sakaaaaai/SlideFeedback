@@ -6,11 +6,11 @@ interface Props {
   deck: LoadedDeck
   current: number
   comments: FeedbackComment[] // 全コメント（番号付けのため）
-  draftRect: Rect | null
+  draftRects: Rect[]
   activeId: string | null
   hoverId: string | null
   showMarks: boolean
-  onRegion: (r: Rect) => void
+  onRegion: (r: Rect, shift: boolean) => void
   onPickComment: (id: string) => void
   onSlideComment: () => void
   onHover: (id: string | null) => void
@@ -21,7 +21,7 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v))
 export function Stage(p: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 800, h: 500 })
-  const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
+  const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number; shift: boolean } | null>(null)
 
   useEffect(() => {
     const el = wrapRef.current
@@ -44,22 +44,23 @@ export function Stage(p: Props) {
     if (e.button !== 0 || (e.target as HTMLElement).closest('.mark')) return
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     const q = pos(e)
-    setDrag({ x0: q.x, y0: q.y, x1: q.x, y1: q.y })
+    setDrag({ x0: q.x, y0: q.y, x1: q.x, y1: q.y, shift: e.shiftKey })
   }
   const onMove = (e: React.PointerEvent) => {
     if (!drag) return
     const q = pos(e)
     setDrag({ ...drag, x1: q.x, y1: q.y })
   }
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent) => {
     if (!drag) return
     const r = toRect(drag)
     setDrag(null)
-    if (r.w * width > 8 && r.h * height > 8) p.onRegion(r)
+    if (r.w * width > 8 && r.h * height > 8) p.onRegion(r, drag.shift || e.shiftKey)
   }
 
   const regionComments = p.comments.filter((c) => c.target.type === 'region' && c.target.slide === p.current)
-  const live = drag ? toRect(drag) : p.draftRect
+  // Shift で足しているときは既存の下書き箇所も見せたまま
+  const drafts = drag && !drag.shift ? [] : p.draftRects
 
   return (
     <div className="stage" ref={wrapRef}>
@@ -73,13 +74,13 @@ export function Stage(p: Props) {
           onDoubleClick={p.onSlideComment}
         >
           {p.showMarks &&
-            regionComments.map((c) => {
-              const r = (c.target as { rect: Rect }).rect
+            regionComments.flatMap((c) => {
+              const rs = (c.target as { rects: Rect[] }).rects
               const num = p.comments.indexOf(c) + 1
               const on = p.activeId === c.id || p.hoverId === c.id
-              return (
+              return rs.map((r, k) => (
                 <div
-                  key={c.id}
+                  key={`${c.id}-${k}`}
                   className={`mark ${on ? 'on' : ''} ${c.resolved ? 'resolved' : ''}`}
                   style={box(r)}
                   onClick={() => p.onPickComment(c.id)}
@@ -88,12 +89,17 @@ export function Stage(p: Props) {
                 >
                   <span className="mark-num">{num}</span>
                 </div>
-              )
+              ))
             })}
-          {live && <div className="mark draft" style={box(live)} />}
+          {drafts.map((r, k) => (
+            <div key={k} className="mark draft" style={box(r)}>
+              {drafts.length > 1 && <span className="mark-num">{k + 1}</span>}
+            </div>
+          ))}
+          {drag && <div className="mark draft" style={box(toRect(drag))} />}
         </div>
       </div>
-      <div className="stage-hint">ドラッグで範囲を囲んでコメント ・ ダブルクリックでスライドにコメント</div>
+      <div className="stage-hint">ドラッグで囲んでコメント ・ Shift + ドラッグで箇所を追加 ・ ダブルクリックでスライドにコメント</div>
     </div>
   )
 }

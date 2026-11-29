@@ -1,5 +1,6 @@
 import * as idb from 'idb-keyval'
 import type { DeckMeta, FeedbackComment } from '../types'
+import { normalizeComment } from './feedback'
 
 // IndexedDB が使えない環境（プライベートウィンドウ等）ではメモリに保持する
 const mem = new Map<string, unknown>()
@@ -65,7 +66,7 @@ export async function touchDeck(id: string, patch: Partial<DeckMeta> = {}) {
 export const loadFile = (id: string) => get<Blob>(`file:${id}`)
 
 export async function loadComments(id: string): Promise<FeedbackComment[]> {
-  return (await get<FeedbackComment[]>(`comments:${id}`)) ?? []
+  return ((await get<FeedbackComment[]>(`comments:${id}`)) ?? []).map(normalizeComment)
 }
 
 export async function saveComments(id: string, comments: FeedbackComment[]) {

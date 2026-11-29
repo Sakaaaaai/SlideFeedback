@@ -199,9 +199,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .el-chip { background: var(--hover); border-radius: 3px; padding: 0 6px; color: var(--text); }
 .composer textarea { width: 100%; resize: vertical; border: 1px solid var(--border); border-radius: 4px; padding: 8px; min-height: 80px; }
 .composer textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-.composer-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.composer-row .lbl { width: 40px; color: var(--muted); }
-.composer-row select { border: 1px solid var(--border); border-radius: 4px; padding: 3px 6px; background: var(--panel); }
+.composer-rects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.rect-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px dashed var(--region); color: var(--region); border-radius: 3px; padding: 0 2px 0 6px; }
+.rect-chip button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 11px; }
+.rect-chip button:hover { color: var(--text); }
 .composer-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
 .card { border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; background: var(--panel); cursor: pointer; transition: border-color .1s, box-shadow .1s; }
@@ -223,7 +224,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .tchip.t-region { background: var(--panel); color: var(--region); border: 1px solid var(--region); }
 .tchip.t-gap { background: var(--gap); }
 .tchip.t-range { background: var(--range); }
-.cat { font-size: 11px; color: var(--muted); }
 
 /* ---------- Modal / toast ---------- */
 .modal-bg { position: fixed; inset: 0; background: color-mix(in srgb, var(--shadow) 35%, transparent); display: grid; place-items: center; z-index: 50; padding: 16px; }

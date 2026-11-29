@@ -3,17 +3,14 @@ export type Rect = { x: number; y: number; w: number; h: number } // 0..1 normal
 export type Target =
   | { type: 'deck' }
   | { type: 'slide'; slide: number }
-  | { type: 'region'; slide: number; rect: Rect }
+  | { type: 'region'; slide: number; rects: Rect[] } // 1 か所以上（共通のコメント）
   | { type: 'gap'; after: number } // after=0 → 1枚目の前, after=n → n枚目と n+1 枚目の間
-  | { type: 'range'; from: number; to: number } // 0-based inclusive
-
-export type Category = 'content' | 'structure' | 'design' | 'wording' | 'data' | 'other'
+  | { type: 'range'; slides: number[] } // 0-based、昇順。飛び飛びでもよい
 
 export interface FeedbackComment {
   id: string
   target: Target
   body: string
-  category: Category
   resolved: boolean
   author?: string
   createdAt: number
@@ -49,13 +46,4 @@ export interface DeckMeta {
   createdAt: number
   updatedAt: number
   slideCount: number
-}
-
-export const CATEGORY_LABEL: Record<Category, string> = {
-  content: '内容',
-  structure: '構成',
-  design: 'デザイン',
-  wording: '表現・誤字',
-  data: 'データ・図表',
-  other: 'その他',
 }

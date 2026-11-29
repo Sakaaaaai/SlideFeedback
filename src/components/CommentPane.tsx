@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Category, FeedbackComment, LoadedDeck, Target } from '../types'
-import { CATEGORY_LABEL } from '../types'
-import { describeRect, elementsInRect, relatesToSlide, targetLabel } from '../lib/feedback'
+import type { FeedbackComment, LoadedDeck, Target } from '../types'
+import { describeRect, elementsInRects, relatesToSlide, targetLabel } from '../lib/feedback'
 import { getVoice, isVoiceReady, onVoiceReady, type VoiceState } from '../lib/host'
 
 export interface Draft {
   target: Target
   body: string
-  category: Category
   editingId?: string
+  key: string // 下書きの識別（箇所を足しても入力欄を作り直さない）
 }
 
 interface Props {
@@ -60,7 +59,7 @@ export function CommentPane(p: Props) {
       </div>
 
       <div className="pane-body">
-        {p.draft && <Composer key={p.draft.editingId ?? JSON.stringify(p.draft.target)} {...p} draft={p.draft} total={total} />}
+        {p.draft && <Composer key={p.draft.key} {...p} draft={p.draft} total={total} />}
 
         {[...deckComments, ...visible].map((c) => (
           <Card key={c.id} c={c} num={p.sorted.indexOf(c) + 1} total={total} {...p} />
@@ -70,11 +69,11 @@ export function CommentPane(p: Props) {
           <div className="empty">
             <p>まだコメントはありません。</p>
             <ul>
-              <li>スライド上を<b>ドラッグ</b>して一部分にコメント</li>
+              <li>スライド上を<b>ドラッグ</b>して一部分にコメント（<b>Shift</b> で複数箇所）</li>
               <li>スライドを<b>ダブルクリック</b>でスライド全体にコメント</li>
               <li>サムネイルの<b>間</b>をクリックでスライド間にコメント</li>
               <li>
-                <b>Shift + クリック</b>で複数スライドの範囲にコメント
+                <b>Shift + クリック</b>で複数スライドにまとめてコメント（飛び飛びでも可）
               </li>
             </ul>
           </div>
@@ -90,7 +89,7 @@ function Composer(p: Props & { draft: Draft; total: number }) {
   useEffect(() => ta.current?.focus(), [])
   const set = (patch: Partial<Draft>) => p.onDraft((d) => (d ? { ...d, ...patch } : d))
   const t = draft.target
-  const els = t.type === 'region' ? elementsInRect(p.deck.slides[t.slide], t.rect) : []
+  const els = t.type === 'region' ? elementsInRects(p.deck.slides[t.slide], t.rects) : []
   const v = useVoice((text) =>
     p.onDraft((d) => {
       if (!d) return d
@@ -108,8 +107,31 @@ function Composer(p: Props & { draft: Draft; total: number }) {
     <div className="composer">
       <div className="composer-target">
         <TargetChip t={t} total={p.total} />
-        {t.type === 'region' && <span className="muted small">{describeRect(t.rect)}</span>}
+        {t.type === 'region' && t.rects.length === 1 && <span className="muted small">{describeRect(t.rects[0])}</span>}
       </div>
+      {t.type === 'region' && (
+        <div className="composer-rects">
+          {t.rects.length > 1 &&
+            t.rects.map((r, i) => (
+              <span key={i} className="rect-chip" title={describeRect(r)}>
+                箇所 {i + 1}
+                <button
+                  aria-label={`箇所 ${i + 1} を外す`}
+                  onClick={() =>
+                    p.onDraft((d) =>
+                      d && d.target.type === 'region'
+                        ? { ...d, target: { ...d.target, rects: d.target.rects.filter((_, k) => k !== i) } }
+                        : d,
+                    )
+                  }
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+          <span className="muted small">Shift + ドラッグで箇所を追加</span>
+        </div>
+      )}
       {els.length > 0 && (
         <div className="composer-els">
           対象: {els.map((e, i) => <span key={i} className="el-chip">{e.text ? clip(e.text) : e.name}</span>)}
@@ -150,16 +172,6 @@ function Composer(p: Props & { draft: Draft; total: number }) {
       {v.partial && <div className="partial">{v.partial}…</div>}
       {v.state === 'listening' && !v.partial && <div className="partial">聞き取り中… 話し終えたらマイクをもう一度押してください</div>}
       {v.error && <div className="voice-note">{v.error}</div>}
-      <div className="composer-row">
-        <span className="lbl">種類</span>
-        <select value={draft.category} onChange={(e) => set({ category: e.target.value as Category })}>
-          {(Object.keys(CATEGORY_LABEL) as Category[]).map((k) => (
-            <option key={k} value={k}>
-              {CATEGORY_LABEL[k]}
-            </option>
-          ))}
-        </select>
-      </div>
       <div className="composer-actions">
         <button
           className="btn sm"
@@ -261,7 +273,6 @@ function Card(p: Props & { c: FeedbackComment; num: number; total: number }) {
       <div className="card-head">
         <span className="card-num">{p.num}</span>
         <TargetChip t={c.target} total={p.total} />
-        <span className="cat">{CATEGORY_LABEL[c.category]}</span>
       </div>
       <div className="card-body">{c.body}</div>
       <div className="card-foot">

@@ -1,5 +1,30 @@
 import type { FeedbackComment, Rect, SlideInfo, Target, TextBlock } from '../types'
-import { CATEGORY_LABEL } from '../types'
+
+/** スライド番号の並びを「2〜4・7」のように表す（0-based を受け取る） */
+export function slidesLabel(slides: number[]): string {
+  const xs = [...new Set(slides)].sort((a, b) => a - b)
+  const parts: string[] = []
+  for (let i = 0; i < xs.length; ) {
+    let j = i
+    while (j + 1 < xs.length && xs[j + 1] === xs[j] + 1) j++
+    parts.push(j - i >= 2 ? `${xs[i] + 1}〜${xs[j] + 1}` : j > i ? `${xs[i] + 1}・${xs[j] + 1}` : `${xs[i] + 1}`)
+    i = j + 1
+  }
+  return parts.join('・')
+}
+
+/** 古い形式（region.rect / range.from-to / category）を今の形式にそろえる */
+export function normalizeComment(raw: any): FeedbackComment {
+  const { category: _c, priority: _p, ...c } = raw ?? {}
+  const t = c.target ?? { type: 'deck' }
+  if (t.type === 'region' && !Array.isArray(t.rects)) c.target = { type: 'region', slide: t.slide, rects: t.rect ? [t.rect] : [] }
+  else if (t.type === 'range' && !Array.isArray(t.slides)) {
+    const slides: number[] = []
+    for (let i = t.from; i <= t.to; i++) slides.push(i)
+    c.target = { type: 'range', slides }
+  }
+  return c as FeedbackComment
+}
 
 export function targetLabel(t: Target, total: number): string {
   switch (t.type) {
@@ -8,13 +33,13 @@ export function targetLabel(t: Target, total: number): string {
     case 'slide':
       return `スライド ${t.slide + 1}`
     case 'region':
-      return `スライド ${t.slide + 1} の一部`
+      return `スライド ${t.slide + 1} の一部${t.rects.length > 1 ? `（${t.rects.length} か所）` : ''}`
     case 'gap':
       if (t.after === 0) return '1 枚目の前'
       if (t.after >= total) return `最後（${total} 枚目）の後`
       return `${t.after} と ${t.after + 1} の間`
     case 'range':
-      return `スライド ${t.from + 1}〜${t.to + 1}`
+      return `スライド ${slidesLabel(t.slides)}`
   }
 }
 
@@ -28,9 +53,9 @@ export function orderKey(t: Target): number {
     case 'slide':
       return t.slide * 10 + 1
     case 'region':
-      return t.slide * 10 + 2 + t.rect.y * 0.5 + t.rect.x * 0.01
+      return t.slide * 10 + 2 + (t.rects[0]?.y ?? 0) * 0.5 + (t.rects[0]?.x ?? 0) * 0.01
     case 'range':
-      return t.from * 10 + 3
+      return (t.slides[0] ?? 0) * 10 + 3
   }
 }
 
@@ -48,7 +73,7 @@ export function relatesToSlide(t: Target, i: number): boolean {
     case 'gap':
       return t.after === i || t.after === i + 1
     case 'range':
-      return t.from <= i && i <= t.to
+      return t.slides.includes(i)
   }
 }
 
@@ -65,6 +90,13 @@ export function elementsInRect(slide: SlideInfo | undefined, r: Rect): TextBlock
     .filter((t) => t.rect && overlapRatio(t.rect, r) > 0.3)
     .sort((a, b) => overlapRatio(b.rect!, r) - overlapRatio(a.rect!, r))
     .slice(0, 5)
+}
+
+/** 複数の囲みに含まれる要素（重複なし） */
+export function elementsInRects(slide: SlideInfo | undefined, rs: Rect[]): TextBlock[] {
+  const out: TextBlock[] = []
+  for (const r of rs) for (const e of elementsInRect(slide, r)) if (!out.includes(e)) out.push(e)
+  return out.slice(0, 8)
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`
@@ -92,23 +124,36 @@ export const AI_PROMPT = `以下は、あなたが作成したスライド資料
 各コメントの「対象」に従って該当箇所を修正し、修正後のスライド資料を作り直してください。
 
 - 「X と Y の間」へのコメントは、その位置へのスライド追加・つなぎの改善などの指示です。
-- 「スライド A〜B」へのコメントは、その範囲のスライドに共通して適用してください。
-- 「一部」へのコメントは、記載の位置（スライド左上を原点とした割合）と対象要素の箇所への指示です。
+- 「スライド A・B・C」「スライド A〜B」へのコメントは、挙げたスライドすべてに共通して適用してください。
+- 「一部」へのコメントは、記載の位置（スライド左上を原点とした割合）と対象要素の箇所への指示です。複数の箇所が挙がっている場合は、そのすべてに共通して適用してください。
 - 指示のない箇所は、内容・デザインを維持してください。
 - 最後に、各コメントへの対応内容を一覧で報告してください。`
 
 function line(c: FeedbackComment, slides: SlideInfo[], n: number) {
-  const tags = `[${CATEGORY_LABEL[c.category]}]${c.resolved ? '[対応済み]' : ''}`
+  const tags = c.resolved ? '[対応済み] ' : ''
   const out: string[] = []
   const t = c.target
+  const sub: string[] = []
   let head = ''
+  const els = (r: Rect) => {
+    const es = elementsInRect(slides[(t as { slide: number }).slide], r)
+    return es.length ? ` / 対象要素: ${es.map((e) => (e.text ? `「${clip(e.text, 40)}」` : e.name)).join('、')}` : ''
+  }
   if (t.type === 'region') {
-    head = `部分 ${describeRect(t.rect)}`
-    const els = elementsInRect(slides[t.slide], t.rect)
-    if (els.length) head += ` / 対象要素: ${els.map((e) => (e.text ? `「${clip(e.text, 40)}」` : e.name)).join('、')}`
+    if (t.rects.length === 1) head = `部分 ${describeRect(t.rects[0])}${els(t.rects[0])}`
+    else {
+      head = `部分（${t.rects.length} か所に共通）`
+      t.rects.forEach((r, i) => sub.push(`   - 箇所 ${i + 1}: ${describeRect(r)}${els(r)}`))
+    }
   } else if (t.type === 'slide') head = 'スライド全体'
   const body = c.body.trim().split('\n')
-  out.push(`${n}. ${tags}${head ? ` ${head}` : ''}`)
+  if (!head) {
+    // 見出しのいらない対象は本文を番号の行から書く
+    out.push(`${n}. ${tags}${body.shift() ?? ''}`)
+  } else {
+    out.push(`${n}. ${tags}${head}`)
+    out.push(...sub)
+  }
   for (const b of body) out.push(`   ${b}`)
   return out.join('\n')
 }
@@ -134,8 +179,8 @@ export function toMarkdown(deckName: string, slides: SlideInfo[], comments: Feed
       key = `gap${t.after}`
       title = `【スライドの間】${targetLabel(t, total)}`
     } else if (t.type === 'range') {
-      key = `range${t.from}-${t.to}`
-      title = `【範囲】スライド ${t.from + 1}〜${t.to + 1}`
+      key = `range${t.slides.join(',')}`
+      title = `【複数スライド】スライド ${slidesLabel(t.slides)}`
     } else {
       key = `s${t.slide}`
       slide = t.slide
@@ -157,7 +202,7 @@ export function toMarkdown(deckName: string, slides: SlideInfo[], comments: Feed
         if (next) out.push(`> 直後: スライド ${next.index + 1}「${clip(next.title || '（無題）', 40)}」`)
         out.push('')
       } else if (first.type === 'range') {
-        for (let i = first.from; i <= first.to; i++)
+        for (const i of first.slides)
           out.push(`> スライド ${i + 1}「${clip(slides[i]?.title || '（無題）', 40)}」`)
         out.push('')
       }
@@ -189,7 +234,7 @@ export function toJSON(deckName: string, slides: SlideInfo[], comments: Feedback
         ...c,
         targetLabel: targetLabel(c.target, slides.length),
         ...(c.target.type === 'region'
-          ? { elements: elementsInRect(slides[c.target.slide], c.target.rect).map((e) => ({ name: e.name, text: e.text })) }
+          ? { elements: elementsInRects(slides[c.target.slide], c.target.rects).map((e) => ({ name: e.name, text: e.text })) }
           : {}),
       })),
     },
