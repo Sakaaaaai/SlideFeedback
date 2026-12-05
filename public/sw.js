@@ -1,6 +1,6 @@
 // オフラインでも開けるようにするための最小限の Service Worker
 // ページ本体はネット優先（更新をすぐ反映）、ビルド成果物（ハッシュ付き）はキャッシュ優先
-const CACHE = 'slidefeedback-v1'
+const CACHE = 'slidefeedback-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png'])))

@@ -31,6 +31,36 @@ export function Stage(p: Props) {
     return () => ro.disconnect()
   }, [])
 
+  // ズーム: Ctrl / ⌘ + ホイール（トラックパッドのピンチも）でカーソル位置を中心に拡大。拡大中はホイールで移動
+  const slideRef = useRef<HTMLDivElement>(null)
+  const [zoomAt, setZoom] = useState({ s: 1, x: 0, y: 0, slide: p.current })
+  const zoom = zoomAt.slide === p.current ? zoomAt : { s: 1, x: 0, y: 0, slide: p.current } // スライドを変えたら等倍に戻す
+  const zoomRef = useRef(zoom)
+  useEffect(() => {
+    zoomRef.current = zoom
+  })
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      const r = slideRef.current?.getBoundingClientRect()
+      if (!r) return
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault() // ページ全体のズームを止める
+        const z = zoomRef.current
+        const s = Math.max(1, Math.min(8, z.s * Math.exp(-e.deltaY * 0.002)))
+        const k = 1 - s / z.s
+        setZoom(s === 1 ? { ...z, s: 1, x: 0, y: 0 } : { ...z, s, x: z.x + (e.clientX - r.left) * k, y: z.y + (e.clientY - r.top) * k })
+      } else if (zoomRef.current.s > 1) {
+        e.preventDefault()
+        const z = zoomRef.current
+        setZoom({ ...z, x: z.x - e.deltaX, y: z.y - e.deltaY })
+      }
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
   const pad = 40
   const width = Math.max(200, Math.min(size.w - pad * 2, (size.h - pad * 2) * p.deck.aspect))
   const height = width / p.deck.aspect
@@ -64,7 +94,16 @@ export function Stage(p: Props) {
 
   return (
     <div className="stage" ref={wrapRef}>
-      <div className="stage-slide" style={{ width, height }}>
+      {zoom.s > 1 && (
+        <button className="btn sm zoom-reset" onClick={() => setZoom({ s: 1, x: 0, y: 0, slide: p.current })}>
+          {Math.round(zoom.s * 100)}% ・ 元に戻す
+        </button>
+      )}
+      <div
+        className="stage-slide"
+        ref={slideRef}
+        style={{ width, height, transform: zoom.s > 1 ? `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` : undefined }}
+      >
         <SlideCanvas render={p.deck.renders[p.current]} width={width} aspect={p.deck.aspect} />
         <div
           className="overlay"
@@ -99,7 +138,7 @@ export function Stage(p: Props) {
           {drag && <div className="mark draft" style={box(toRect(drag))} />}
         </div>
       </div>
-      <div className="stage-hint">ドラッグで囲んでコメント ・ Shift + ドラッグで箇所を追加 ・ ダブルクリックでスライドにコメント</div>
+      <div className="stage-hint">ドラッグで囲んでコメント ・ Shift + ドラッグで箇所を追加 ・ ダブルクリックでスライドにコメント ・ Ctrl + ホイールでズーム</div>
     </div>
   )
 }

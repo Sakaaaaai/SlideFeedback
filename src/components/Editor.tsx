@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DeckMeta, FeedbackComment, LoadedDeck, Rect, Target } from '../types'
 import { loadComments, loadFile, saveComments, touchDeck, uid } from '../lib/storage'
 import { loadPdf } from '../lib/pdf'
-import { sortComments } from '../lib/feedback'
+import { PHRASES, addPhrase, sortComments } from '../lib/feedback'
 import { Thumbnails } from './Thumbnails'
 import { Stage } from './Stage'
 import { CommentPane, type Draft } from './CommentPane'
@@ -179,6 +179,11 @@ export function Editor({ meta, onBack }: Props) {
       } else if (k === 'a' || k === 'A') {
         e.preventDefault()
         newDraft({ type: 'deck' })
+      } else if (k >= '1' && k <= String(PHRASES.length)) {
+        e.preventDefault()
+        const ph = PHRASES[Number(k) - 1]
+        if (draft) setDraft({ ...draft, body: addPhrase(draft.body, ph) })
+        else setDraft({ target: multi && selection ? { type: 'range', slides: selection } : { type: 'slide', slide: current }, body: ph, key: uid() })
       } else if (k === 'Escape') {
         setDraft(null)
         setSelection(null)
@@ -321,7 +326,7 @@ export function Editor({ meta, onBack }: Props) {
           コメント {comments.length} 件（未対応 {open}）
         </span>
         <span className="grow" />
-        <span className="muted">←→ 移動 · C コメント · G 間 · A 全体 · Esc 取消</span>
+        <span className="muted">←→ 移動 · 1〜4 定型の指摘 · Ctrl+ホイール ズーム · C コメント · G 間 · A 全体 · Esc 取消</span>
       </footer>
 
       {toast && <div className="toast">{toast}</div>}

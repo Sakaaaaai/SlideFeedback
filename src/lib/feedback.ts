@@ -13,6 +13,11 @@ export function slidesLabel(slides: number[]): string {
   return parts.join('・')
 }
 
+/** よく使う指摘。数字キー 1〜4（入力中は Alt + 数字）で入れる */
+export const PHRASES = ['文字が小さい', '画像や図を入れる', 'もっと詳しく', 'いらない']
+
+export const addPhrase = (body: string, phrase: string) => (body && !body.endsWith('\n') ? `${body}\n${phrase}` : body + phrase)
+
 /** 古い形式（region.rect / range.from-to / category）を今の形式にそろえる */
 export function normalizeComment(raw: any): FeedbackComment {
   const { category: _c, priority: _p, ...c } = raw ?? {}

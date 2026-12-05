@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FeedbackComment, LoadedDeck, Target } from '../types'
-import { describeRect, elementsInRects, relatesToSlide, targetLabel } from '../lib/feedback'
+import { PHRASES, addPhrase, describeRect, elementsInRects, relatesToSlide, targetLabel } from '../lib/feedback'
 import { getVoice, isVoiceReady, onVoiceReady, type VoiceState } from '../lib/host'
 
 export interface Draft {
@@ -70,6 +70,9 @@ export function CommentPane(p: Props) {
             <p>まだコメントはありません。</p>
             <ul>
               <li>スライド上を<b>ドラッグ</b>して一部分にコメント（<b>Shift</b> で複数箇所）</li>
+              <li>
+                数字キー <b>1〜4</b> で定型の指摘（{PHRASES.join('・')}）
+              </li>
               <li>スライドを<b>ダブルクリック</b>でスライド全体にコメント</li>
               <li>サムネイルの<b>間</b>をクリックでスライド間にコメント</li>
               <li>
@@ -150,6 +153,11 @@ function Composer(p: Props & { draft: Draft; total: number }) {
             submit()
           }
           if (e.key === 'Escape') p.onDraft(null)
+          const n = e.altKey ? Number(e.code.replace('Digit', '')) : 0 // Mac の Alt + 数字は記号になるので code で見る
+          if (n >= 1 && n <= PHRASES.length) {
+            e.preventDefault()
+            set({ body: addPhrase(draft.body, PHRASES[n - 1]) })
+          }
         }}
         rows={4}
       />
@@ -168,6 +176,14 @@ function Composer(p: Props & { draft: Draft; total: number }) {
           </svg>
         </button>
       )}
+      </div>
+      <div className="phrases">
+        {PHRASES.map((ph, i) => (
+          <button key={ph} type="button" title={`${i + 1}（入力中は Alt + ${i + 1}）`} onClick={() => set({ body: addPhrase(draft.body, ph) })}>
+            <kbd>{i + 1}</kbd>
+            {ph}
+          </button>
+        ))}
       </div>
       {v.partial && <div className="partial">{v.partial}…</div>}
       {v.state === 'listening' && !v.partial && <div className="partial">聞き取り中… 話し終えたらマイクをもう一度押してください</div>}
